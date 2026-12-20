@@ -1,0 +1,115 @@
+{
+  "data": {
+    "battery": {
+      "activateStatus": {
+        "code": 1,
+        "description": "激活"
+      },
+      "batteryCurrent": 0,
+      "batteryCurrentSigned": 0,
+      "batteryHealth": 100,
+      "batteryLevel": 100,
+      "batterySeriesParallel": 17,
+      "batteryTemperature": 24,
+      "batteryVoltage": 4444,
+      "cellCount": 1,
+      "chargeState": {
+        "chgState": 0,
+        "code": 0,
+        "description": "状态:放电, 故障码:0",
+        "faultType": 0
+      },
+      "cycleCount": 0,
+      "errorValue": 0,
+      "historyErrorCount": 0,
+      "status": {
+        "code": 0,
+        "description": "成功"
+      }
+    },
+    "capturedAt": "2026-12-19T19:04:32.000Z",
+    "cellIds": [
+      {
+        "batteryId": "ATLNCDG9G-4HJQTEST0",
+        "cellIndex": 1,
+        "parsed": {
+          "checksum": "4",
+          "compositeKey": "ATLNHJQ",
+          "fixed": {
+            "assemblyFactory": "宁德新能源科技有限公司",
+            "assemblyFactoryEn": "Ningde Amperex Technology Limited",
+            "batteryType": "钴酸锂电池",
+            "batteryTypeCode": "D",
+            "dateCode": "G9G",
+            "enterpriseCode": "ATLN",
+            "productType": "单体电池",
+            "productTypeCode": "C",
+            "productionDate": "2026-09-16",
+            "raw": "ATLNCDG9G"
+          },
+          "ladderCode": "无",
+          "miCode": "HJQ",
+          "miCodeInfo": {
+            "cellModel": "436678N",
+            "project": "WPB0525S/WPB1026S",
+            "supplier": "ATL"
+          },
+          "raw": "ATLNCDG9G-4HJQTEST0",
+          "separator": "-",
+          "variable": {
+            "raw": "TEST0"
+          }
+        },
+        "status": {
+          "code": 0,
+          "description": "成功"
+        }
+      }
+    ],
+    "cells": {
+      "cells": [
+        {
+          "current": 0,
+          "index": 1,
+          "temperature": 24,
+          "voltage": 4444
+        }
+      ],
+      "status": {
+        "code": 0,
+        "description": "成功"
+      }
+    },
+    "device": {
+      "chargingStatus": {
+        "code": 0,
+        "description": "空闲"
+      },
+      "extra": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "model": "WPB0525S",
+      "modelId": 10,
+      "name": "小米金沙江充电宝 超薄磁吸 5000 27W",
+      "nameEn": "Xiaomi UltraThin Magnetic Power Bank 5000 25W",
+      "sn": "00000/DEMO0000000001"
+    },
+    "history": null,
+    "raw": {
+      "0x10": "A5101B0A0030303030302F44454D4F3030303030303030303100000000019A",
+      "0x11": "A5111200010000640000000000001164185C110000AD",
+      "0x12": "A5120600185C11000088",
+      "0x14": "A51420000141544C4E43444739472D34484A515445535430000000000000000000000080"
+    },
+    "tempModel": null,
+    "transport": {
+      "productId": 20758,
+      "productName": "XiaomiPowerBank",
+      "vendorId": 10007
+    }
+  },
+  "ok": true
+}

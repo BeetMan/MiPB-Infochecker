@@ -1,0 +1,87 @@
+{
+  "device": "WPB0525S",
+  "helloPayload": "0A 00 30 30 30 30 30 2F 44 45 4D 4F 30 30 30 30 30 30 30 30 30 31 00 00 00 00 01",
+  "hello": {
+    "modelId": 10,
+    "deviceModel": "WPB0525S",
+    "deviceName": "小米金沙江充电宝 超薄磁吸 5000 27W",
+    "sn": "00000/DEMO0000000001",
+    "chargingStatus": "空闲",
+    "extra": [0, 0, 0, 1]
+  },
+  "rxBattery": "A5 11 12 00 01 00 00 64 00 00 00 00 00 00 11 64 18 78 11 09 01 81",
+  "rxBatteryPad": 42,
+  "battery": {
+    "status": "成功",
+    "activateStatus": "激活",
+    "cycleCount": 0,
+    "batteryHealth": 100,
+    "batteryLevel": 100,
+    "batteryTemperature": 24,
+    "batteryVoltage": 4472,
+    "batteryCurrent": 265,
+    "batteryCurrentSigned": 265,
+    "cellCount": 1,
+    "historyErrorCount": 0,
+    "chgState": 0,
+    "faultType": 0
+  },
+  "rxCells": "A5 12 06 00 18 78 11 08 01 B1",
+  "rxCellsPad": 55,
+  "cells": {
+    "status": "成功",
+    "items": [{ "index": 1, "temperature": 24, "voltage": 4472, "current": 264 }]
+  },
+  "rxBatteryId": "A5 14 20 00 01 41 54 4C 4E 43 44 47 39 47 2D 34 48 4A 51 54 45 53 54 30",
+  "batteryId": {
+    "status": "成功",
+    "cellIndex": 1,
+    "batteryId": "ATLNCDG9G-4HJQTEST0",
+    "enterpriseCode": "ATLN",
+    "assemblyFactory": "宁德新能源科技有限公司",
+    "productType": "单体电池",
+    "batteryType": "钴酸锂电池",
+    "productionDate": "2026-09-16",
+    "miCode": "HJQ",
+    "project": "WPB0525S/WPB1026S",
+    "supplier": "ATL",
+    "cellModel": "436678N",
+    "ladderCode": "无",
+    "variableRaw": "TEST0"
+  },
+  "rxHistoryEmpty": "A5 13 01 00 BB",
+  "rxHistoryEmptyPad": 60,
+  "tempModelPayload": "00 3C 00 EC FF 42 4A 4E 35 30 30 00",
+  "tempModel": {
+    "success": true,
+    "highTempThreshold": 60,
+    "lowTempThreshold": -20,
+    "tempRange": "-20℃~60℃",
+    "batteryModel": "BJN500"
+  },
+  "crc": [
+    { "hex": "A5 01 00", "crc": 157 },
+    { "hex": "A5 02 02 01 04", "crc": 237 },
+    { "hex": "A5 04 01 01", "crc": 8 },
+    { "hex": "A5 08 00", "crc": 32 },
+    { "hex": "A5 03 04 01 00 07 00", "crc": 8 },
+    { "hex": "A5 0A 01 01", "crc": 36 }
+  ],
+  "commands": [
+    { "cmd": 1, "payload": "", "hex": "A501009D" },
+    { "cmd": 2, "payload": "01 04", "hex": "A502020104ED" },
+    { "cmd": 4, "payload": "01", "hex": "A504010108" }
+  ],
+  "cellStatusOffset": {
+    "payload": "00 18 78 11 08 01 F6 70 11 9C FF",
+    "defaultIndexes": [1, 2],
+    "start2Indexes": [2, 3],
+    "singleStart2": "00 F6 70 11 9C FF",
+    "singleIndex": 2
+  },
+  "wpb1007zxDirtyHistory": {
+    "payload": "00 00 00 00 00 01 01 00 00",
+    "normalModel": "WPB0525S",
+    "filterModel": "WPB1007ZX"
+  }
+}

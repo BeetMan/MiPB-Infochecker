@@ -1,0 +1,32 @@
+# 依赖与构建产物
+node_modules/
+target/
+dist/
+.cache/
+apps/web/dist/
+apps/desktop/dist/
+apps/desktop/out/
+apps/flutter/build/
+apps/flutter/.dart_tool/
+apps/flutter/.flutter-plugins
+apps/flutter/.flutter-plugins-dependencies
+apps/flutter/.pub-cache/
+apps/flutter/.pub/
+
+# 机器本地配置
+.DS_Store
+.env
+.env.*
+*.local
+.idea/
+.vscode/
+*.swp
+
+# 保留锁文件与测试 fixture
+!package-lock.json
+!Cargo.lock
+!apps/flutter/pubspec.lock
+!apps/flutter/test/fixtures/
+!apps/flutter/test/fixtures/**
+!testdata/
+!testdata/**

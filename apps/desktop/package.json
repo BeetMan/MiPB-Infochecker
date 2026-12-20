@@ -1,0 +1,23 @@
+{
+  "name": "@mipb/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "小米充电宝详情读取桌面应用（Electron，macOS / Windows / Linux）",
+  "main": "dist/main.mjs",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --external:electron --external:node-hid --outfile=dist/main.mjs",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "dependencies": {
+    "@mipb/cli": "*",
+    "@mipb/protocol": "*",
+    "node-hid": "^3.1.2"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

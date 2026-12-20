@@ -1,0 +1,20 @@
+{
+  "name": "@mipb/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "小米充电宝详情读取 CLI（macOS / Windows / Linux，node-hid）",
+  "bin": {
+    "mipb": "./src/index.ts"
+  },
+  "exports": {
+    "./transport": "./src/transport.ts",
+    "./bridge": "./src/bridge.ts"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@mipb/protocol": "*"
+  }
+}

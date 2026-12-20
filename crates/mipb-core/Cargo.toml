@@ -1,0 +1,15 @@
+[package]
+name = "mipb-core"
+description = "小米充电宝协议核心（Rust 版，与 TypeScript 版 @mipb/protocol 行为一致）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "mipb_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

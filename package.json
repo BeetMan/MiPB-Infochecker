@@ -1,0 +1,30 @@
+{
+  "name": "mipb-infochecker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "小米充电宝详情读取工具（跨平台）：协议核心 + CLI + Web/PWA",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "probe": "tsx tools/probe.ts",
+    "cli": "tsx apps/cli/src/index.ts",
+    "web": "npm run dev -w @mipb/web",
+    "build": "npm run build -w @mipb/web",
+    "desktop": "npm run build && npm run start -w @mipb/desktop",
+    "desktop:dir": "npm run build && npm run dist:dir -w @mipb/desktop",
+    "desktop:dist": "npm run build && npm run dist -w @mipb/desktop",
+    "test": "vitest run",
+    "sync-data": "node tools/sync-data.mjs",
+    "sync-data:offline": "node tools/sync-data.mjs --offline",
+    "typecheck": "tsc --noEmit -p packages/protocol && tsc --noEmit -p apps/cli && tsc --noEmit -p apps/web && tsc --noEmit -p apps/desktop"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "node-hid": "^3.1.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

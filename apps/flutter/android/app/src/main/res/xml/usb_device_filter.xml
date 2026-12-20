@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 插入这些厂商的 USB HID 设备时提示用本应用打开：小米 0x2717、沁恒 CH340 0x1A86 -->
+<resources>
+    <usb-device vendor-id="10007" />
+    <usb-device vendor-id="6790" />
+</resources>
