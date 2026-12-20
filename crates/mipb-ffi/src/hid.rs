@@ -128,9 +128,10 @@ impl Transport for HidTransport {
 fn check_write_length(written: usize, expected: usize) -> Result<()> {
     #[cfg(windows)]
     let complete = {
-        // hidapi 的 Windows 后端按设备 OutputReportByteLength（本机 WPB0525S 为 65）
-        // 分配写缓冲并补零后调用 WriteFile，返回的是补齐后的长度而不是调用方长度；
-        // WriteFile 同步完成时则返回 Ok(0)。两者都表示 33 字节的询问报告已完整写出。
+        // 默认 C 后端（未启用 windows-native 特性）在调用方数据短于设备
+        // OutputReportByteLength 时补零到该长度（本机 WPB0525S 实测为 65），
+        // 返回的是补齐后的长度而不是调用方长度。0 仅作为兼容放宽保留：
+        // 当前 C 后端同步完成时返回的是 bytes_written，真机未触发 0。
         written == 0 || written >= expected
     };
     #[cfg(not(windows))]
@@ -156,6 +157,7 @@ mod tests {
         // 32 字节报告加上 1 字节 report ID。
         assert!(check_write_length(33, 33).is_ok());
         assert!(check_write_length(32, 33).is_err());
+        // 0 是 Windows 侧保留的兼容放宽，不是已确认的默认后端行为。
         assert_eq!(check_write_length(0, 33).is_ok(), cfg!(windows));
         // 真机实测 Windows hidapi 返回补齐后的 OutputReportByteLength（65）。
         assert_eq!(check_write_length(65, 33).is_ok(), cfg!(windows));
