@@ -292,7 +292,7 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 | --- | --- | --- |
 | macOS | Flutter GUI（Rust + hidapi） | ✅ 已真机验证（WPB0525S） |
 | Android | Flutter GUI + 推送式传输（`UsbManager` 读写 HID） | ✅ 布局与演示已在 OPPO PKJ110 / Android 17 验证；本轮连接/退出需复验 |
-| Windows x64 | Flutter GUI（Rust + hidapi） | 已在本机构建并启动（演示快照）；真机连接未验证 |
+| Windows x64 | Flutter GUI（Rust + hidapi） | ✅ WPB0525S 真机通信已验证（握手、全量读取、保活、普通断开后重连、主动退出数据模式）。GUI 已用演示快照启动，真机界面操作、拔插自动重连及双设备隔离待验收 |
 | Linux | Flutter GUI（Rust + hidapi） | 代码就绪，未实机验证 |
 | iOS / iPadOS | 无公开 USB HID 主机 API，**无法直连** | 只能「充电宝插电脑 + 手机经桥接查看」 |
 | macOS / Windows / Linux | CLI（node-hid）；WebHID 直连（Chromium 系浏览器）；桥接 | ✅ 旧栈，已验证 |
