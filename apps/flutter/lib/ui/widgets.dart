@@ -196,7 +196,7 @@ TextStyle monoStyle(BuildContext context, {double? size, Color? color}) {
   final theme = Theme.of(context);
   return TextStyle(
     fontFamily: 'Menlo',
-    fontFamilyFallback: const ['SF Mono', 'Consolas', 'monospace'],
+    fontFamilyFallback: const ['SF Mono', 'Consolas', 'monospace', 'MiSans'],
     fontSize: size ?? 12,
     color: color ?? theme.colorScheme.onSurface,
     height: 1.35,

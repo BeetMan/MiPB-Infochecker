@@ -326,6 +326,11 @@ class _HomeShellState extends State<HomeShell> {
                         child: Text('让充电宝退出数据传输模式'),
                       ),
                     ],
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'licenses',
+                      child: Text('字体与许可'),
+                    ),
                   ],
                 ),
                 if (wide) ...[
@@ -469,6 +474,13 @@ class _HomeShellState extends State<HomeShell> {
         _copyJson();
       case 'exit-data-mode':
         _exitDataMode();
+      case 'licenses':
+        showLicensePage(
+          context: context,
+          applicationName: 'MiPB-Infochecker',
+          applicationLegalese: '界面字体：MiSans\n'
+              'Copyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved.',
+        );
       default:
         if (value.startsWith('interval-')) {
           final seconds = int.tryParse(value.substring('interval-'.length));

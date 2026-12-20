@@ -1,7 +1,7 @@
-import 'dart:ui' show Size;
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mipb_infochecker/main.dart';
+import 'package:mipb_infochecker/ui/widgets.dart';
 
 void main() {
   testWidgets('应用启动后显示标题与当前页签', (tester) async {
@@ -25,5 +25,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('连接小米充电宝'), findsOneWidget);
+  });
+
+  testWidgets('全平台界面使用 MiSans，报文等宽样式保留等宽字体', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MipbApp());
+    await tester.pump();
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    for (final theme in [app.theme, app.darkTheme]) {
+      expect(theme?.textTheme.bodyMedium?.fontFamily, 'MiSans');
+      expect(theme?.textTheme.titleMedium?.fontFamily, 'MiSans');
+      expect(theme?.textTheme.labelLarge?.fontFamily, 'MiSans');
+    }
+
+    final context = tester.element(find.byType(Scaffold).first);
+    final mono = monoStyle(context);
+    expect(mono.fontFamily, 'Menlo');
+    expect(mono.fontFamilyFallback, contains('MiSans'));
   });
 }

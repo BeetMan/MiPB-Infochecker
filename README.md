@@ -301,6 +301,12 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 
 ---
 
+## 界面字体
+
+Flutter GUI 各平台统一使用小米 [MiSans](https://hyperos.mi.com/font) 4.009（Regular / Medium / Semibold / Bold 四个官方静态字重，未修改字体文件；官方包 `MiSans.zip`）。MiSans 版权归小米所有，按《MiSans 字体知识产权许可协议》使用，许可全文见 [MiSans-LICENSE.txt](apps/flutter/assets/licenses/MiSans-LICENSE.txt) 与 [MiSans-LICENSE.pdf](apps/flutter/assets/licenses/MiSans-LICENSE.pdf)，应用内「更多 → 字体与许可」也可查看。调试台十六进制报文仍使用等宽字体，MiSans 仅作为其缺字回退。
+
+---
+
 ## 数据来源
 
 型号库（14 个公开型号 + 1 个未公开型号）与电芯编码字典（12 家企业、90 条小米码）由 `tools/extract-data.mjs` 从官网前端资源自动提取生成，未手抄：
