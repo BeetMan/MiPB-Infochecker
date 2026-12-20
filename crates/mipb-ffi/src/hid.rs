@@ -126,8 +126,23 @@ impl Transport for HidTransport {
 }
 
 fn check_write_length(written: usize, expected: usize) -> Result<()> {
-    if written != expected {
-        return Err(Error::other(format!("写入长度不符：{written} / {expected}")));
+    #[cfg(windows)]
+    let complete = {
+        // hidapi 的 Windows 后端按设备 OutputReportByteLength（本机 WPB0525S 为 65）
+        // 分配写缓冲并补零后调用 WriteFile，返回的是补齐后的长度而不是调用方长度；
+        // WriteFile 同步完成时则返回 Ok(0)。两者都表示 33 字节的询问报告已完整写出。
+        written == 0 || written >= expected
+    };
+    #[cfg(not(windows))]
+    let complete = written == expected;
+
+    if !complete {
+        let note = if cfg!(windows) && written > 0 && written < expected {
+            "（设备输出报告长度小于待写报告）"
+        } else {
+            ""
+        };
+        return Err(Error::other(format!("写入长度不符：{written} / {expected}{note}")));
     }
     Ok(())
 }
@@ -137,10 +152,12 @@ mod tests {
     use super::check_write_length;
 
     #[test]
-    fn only_a_full_hid_report_counts_as_written() {
+    fn write_length_check_follows_hidapi_backend() {
         // 32 字节报告加上 1 字节 report ID。
         assert!(check_write_length(33, 33).is_ok());
         assert!(check_write_length(32, 33).is_err());
-        assert!(check_write_length(0, 33).is_err());
+        assert_eq!(check_write_length(0, 33).is_ok(), cfg!(windows));
+        // 真机实测 Windows hidapi 返回补齐后的 OutputReportByteLength（65）。
+        assert_eq!(check_write_length(65, 33).is_ok(), cfg!(windows));
     }
 }
