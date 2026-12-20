@@ -90,8 +90,8 @@ class MipbFfi {
     final exeDir = File(Platform.resolvedExecutable).parent;
     // 构建产物会在 exe 同目录放一份 DLL；放在前面，打包版不依赖仓库目录。
     candidates.add('${exeDir.path}\\$name');
-    candidates.add(name);
     candidates.add('${exeDir.path}\\lib\\$name');
+    candidates.add(name);
 
     var dir = exeDir;
     for (var i = 0; i < 12; i++) {

@@ -97,10 +97,7 @@ impl Transport for HidTransport {
         report.push(0x00);
         report.extend_from_slice(frame);
         let written = self.device.write(&report).map_err(|e| Error::other(format!("写入失败：{e}")))?;
-        if !write_completed(written, report.len()) {
-            return Err(Error::other(format!("写入长度不符：{} / {}", written, report.len())));
-        }
-        Ok(())
+        check_write_length(written, report.len())
     }
 
     fn read(&self, buf: &mut [u8], timeout_ms: i32) -> Result<usize> {
@@ -128,27 +125,22 @@ impl Transport for HidTransport {
     }
 }
 
-/// hidapi 的 Windows 后端在 `WriteFile` 同步完成时返回 `Ok(0)`（此时报告已经写出），
-/// 不能把它当成短写；挂起完成后返回的是实际写入长度。其他平台返回实际长度。
-fn write_completed(written: usize, expected: usize) -> bool {
-    #[cfg(windows)]
-    {
-        written == 0 || written == expected
+fn check_write_length(written: usize, expected: usize) -> Result<()> {
+    if written != expected {
+        return Err(Error::other(format!("写入长度不符：{written} / {expected}")));
     }
-    #[cfg(not(windows))]
-    {
-        written == expected
-    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::write_completed;
+    use super::check_write_length;
 
     #[test]
-    fn write_length_check_follows_platform_hidapi_contract() {
-        assert!(write_completed(33, 33));
-        assert!(!write_completed(32, 33));
-        assert_eq!(write_completed(0, 33), cfg!(windows));
+    fn only_a_full_hid_report_counts_as_written() {
+        // 32 字节报告加上 1 字节 report ID。
+        assert!(check_write_length(33, 33).is_ok());
+        assert!(check_write_length(32, 33).is_err());
+        assert!(check_write_length(0, 33).is_err());
     }
 }

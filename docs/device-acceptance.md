@@ -27,7 +27,7 @@
 scripts/dev-macos.sh
 ```
 
-Windows 可在 PowerShell 7 中直接运行 `pwsh scripts/dev-windows.ps1`（加 `-DemoFixture <快照路径>` 进入演示模式）；Linux 或其他情况在 `apps/flutter` 下执行对应平台的启动命令。动态库未被自动找到时，将 `MIPB_LIB_DIR` 指向仓库的 `target/release` 绝对路径。
+Windows x64 可在 PowerShell 7 中直接运行 `pwsh scripts/dev-windows.ps1`（加 `-DemoFixture <快照路径>` 进入演示模式）；Linux 或其他情况在 `apps/flutter` 下执行对应平台的启动命令。动态库未被自动找到时，将 `MIPB_LIB_DIR` 指向仓库的 `target/release` 绝对路径。
 
 ```bash
 cargo build --release -p mipb-ffi

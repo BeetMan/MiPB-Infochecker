@@ -45,7 +45,7 @@ cd apps/flutter && flutter run -d macos
 
 也可以一步到位：`scripts/dev-macos.sh`（构建 Rust → 构建 Flutter → 启动 App）。
 
-Windows 桌面（PowerShell 7 + Flutter 3.50.3 / Dart 3.14.3 已验证构建）用同目录下的一键脚本，它会构建 Rust → 构建 Flutter Windows → 启动 App；CMake 会把 `mipb_ffi.dll` 自动放到 exe 旁：
+Windows x64 桌面（PowerShell 7 + Flutter 3.50.3 / Dart 3.14.3 已验证构建）用同目录下的一键脚本，它会构建 Rust → 构建 Flutter Windows → 启动 App；CMake 会把 `mipb_ffi.dll` 自动放到 exe 旁：
 
 ```powershell
 pwsh scripts/dev-windows.ps1                 # debug 构建并启动
@@ -55,7 +55,9 @@ pwsh scripts/dev-windows.ps1 -NoRun          # 只构建
 pwsh scripts/dev-windows.ps1 -DemoFixture apps/flutter/test/fixtures/readall.json
 ```
 
-Flutter 侧查找动态库的顺序：环境变量 `MIPB_LIB_DIR` → 可执行文件旁的打包库（Windows 还会查 exe 旁的 `lib` 子目录，macOS 为 `Contents/Frameworks`）→ 系统默认搜索路径 → 从可执行文件向上 12 层内的 `target/{release,debug}`。Windows 构建依赖先执行过 `cargo build --release -p mipb-ffi`（脚本已自动做），开发期无需手动拷贝 DLL。
+Windows 按顺序查找 `mipb_ffi.dll`，依次为 `MIPB_LIB_DIR`、exe 所在目录、exe 旁的 `lib` 子目录、系统默认搜索路径，以及从 exe 所在目录向上 12 层内的 `target/{release,debug}`。手动构建前需在仓库根目录执行 `cargo build --release -p mipb-ffi`。一键脚本已包含这一步。
+
+macOS 和 Linux 也支持 `MIPB_LIB_DIR`、系统默认搜索路径及仓库内的 `target/{release,debug}`。macOS 还会查找 App 包内的 `Contents/Frameworks`。
 
 ### TypeScript 旧栈（保留）
 
@@ -290,7 +292,7 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 | --- | --- | --- |
 | macOS | Flutter GUI（Rust + hidapi） | ✅ 已真机验证（WPB0525S） |
 | Android | Flutter GUI + 推送式传输（`UsbManager` 读写 HID） | ✅ 布局与演示已在 OPPO PKJ110 / Android 17 验证；本轮连接/退出需复验 |
-| Windows | Flutter GUI（Rust + hidapi） | 已在本机构建并启动（演示快照）；真机连接未验证 |
+| Windows x64 | Flutter GUI（Rust + hidapi） | 已在本机构建并启动（演示快照）；真机连接未验证 |
 | Linux | Flutter GUI（Rust + hidapi） | 代码就绪，未实机验证 |
 | iOS / iPadOS | 无公开 USB HID 主机 API，**无法直连** | 只能「充电宝插电脑 + 手机经桥接查看」 |
 | macOS / Windows / Linux | CLI（node-hid）；WebHID 直连（Chromium 系浏览器）；桥接 | ✅ 旧栈，已验证 |
