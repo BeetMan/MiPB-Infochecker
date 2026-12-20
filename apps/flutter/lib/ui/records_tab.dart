@@ -56,11 +56,13 @@ class RecordSection extends StatelessWidget {
           summary: archiveIssue == null
               ? latestSummary
               : '归档不可用 · $latestSummary',
-          trailing: IconButton(
-            tooltip: '清空记录',
-            icon: const Icon(Icons.delete_sweep_outlined, size: 20),
-            onPressed: () => _confirmClear(context),
-          ),
+          trailing: controller.demoMode
+              ? null
+              : IconButton(
+                  tooltip: '清空记录',
+                  icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                  onPressed: () => _confirmClear(context),
+                ),
           children: [
             if (archiveIssue != null) ...[
               _ArchiveIssueBanner(message: archiveIssue, onRetry: store.load),
@@ -86,13 +88,15 @@ class RecordSection extends StatelessWidget {
       record: target,
       previous: index > 0 ? records[index - 1] : null,
       index: index + 1,
-      onDelete: () => unawaited(
-        _runStoreOperation(
-          context,
-          '删除记录',
-          () => controller.deleteMatchingRecord(deviceSn, target),
-        ),
-      ),
+      onDelete: controller.demoMode
+          ? null
+          : () => unawaited(
+              _runStoreOperation(
+                context,
+                '删除记录',
+                () => controller.deleteMatchingRecord(deviceSn, target),
+              ),
+            ),
     );
   }
 
@@ -214,7 +218,7 @@ class _RecordTile extends StatefulWidget {
   final ReadRecord record;
   final ReadRecord? previous;
   final int index;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   State<_RecordTile> createState() => _RecordTileState();
@@ -362,14 +366,15 @@ class _RecordTileState extends State<_RecordTile> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: widget.onDelete,
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            label: const Text('删除这条'),
+                        if (widget.onDelete != null)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: widget.onDelete,
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              label: const Text('删除这条'),
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   )
@@ -493,13 +498,15 @@ class MyPowerBanksPage extends StatelessWidget {
       record: target,
       previous: index > 0 ? log.records[index - 1] : null,
       index: index + 1,
-      onDelete: () => unawaited(
-        _runStoreOperation(
-          context,
-          '删除记录',
-          () => controller.deleteMatchingRecord(log.sn, target),
-        ),
-      ),
+      onDelete: controller.demoMode
+          ? null
+          : () => unawaited(
+              _runStoreOperation(
+                context,
+                '删除记录',
+                () => controller.deleteMatchingRecord(log.sn, target),
+              ),
+            ),
     );
   }
 }

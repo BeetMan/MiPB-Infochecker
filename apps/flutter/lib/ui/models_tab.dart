@@ -30,29 +30,32 @@ class ModelsTab extends StatelessWidget {
             icon: Icons.devices,
             children: [
               if (wide)
-                DataTable(
-                  columns: const [
-                    DataColumn(label: Text('型号')),
-                    DataColumn(label: Text('名称')),
-                    DataColumn(label: Text('接口要求')),
-                    DataColumn(label: Text('温度范围')),
-                    DataColumn(label: Text('QI2')),
-                  ],
-                  rows: [
-                    for (final model in models)
-                      DataRow(cells: [
-                        DataCell(Text(model.model)),
-                        DataCell(
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 280),
-                            child: Text(model.name, overflow: TextOverflow.ellipsis),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    columns: const [
+                      DataColumn(label: Text('型号')),
+                      DataColumn(label: Text('名称')),
+                      DataColumn(label: Text('接口要求')),
+                      DataColumn(label: Text('温度范围')),
+                      DataColumn(label: Text('QI2')),
+                    ],
+                    rows: [
+                      for (final model in models)
+                        DataRow(cells: [
+                          DataCell(Text(model.model)),
+                          DataCell(
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 280),
+                              child: Text(model.name, overflow: TextOverflow.ellipsis),
+                            ),
                           ),
-                        ),
-                        DataCell(Text(model.connection.isEmpty ? '--' : model.connection)),
-                        DataCell(Text(model.tempRange.isEmpty ? '--' : model.tempRange)),
-                        DataCell(Text(model.supportsQi2 == true ? '支持' : '--')),
-                      ]),
-                  ],
+                          DataCell(Text(model.connection.isEmpty ? '--' : model.connection)),
+                          DataCell(Text(model.tempRange.isEmpty ? '--' : model.tempRange)),
+                          DataCell(Text(model.supportsQi2 == true ? '支持' : '--')),
+                        ]),
+                    ],
+                  ),
                 )
               else
                 // 手机：五列表格读不动，改成「名称 + 型号 + 三个标签」的卡片行

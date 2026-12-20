@@ -85,7 +85,7 @@ npm run cli -- serve --port 8765           # 启动本地桥接服务 + Web 界�
 两种连接方式：
 
 - **WebHID 直连**：桌面 Chromium / Android Chrome，点击「建立连接」后在系统弹窗里选 `XiaomiPowerBank`。
-- **本机桥接**：电脑上运行 `npm run cli -- serve`，任何浏览器（含 Safari、Firefox、手机）打开 `http://127.0.0.1:8765` 即可查看插在电脑上的充电宝。
+- **本机桥接**：电脑上运行 `npm run cli -- serve`，同一台电脑的浏览器（含 Safari、Firefox）打开 `http://127.0.0.1:8765`。手机或其他电脑请按[桥接服务](#桥接服务)中的局域网示例连接。
 
 界面包含：详细信息、分电池信息（含电芯编码解析）、异常记录、调试台（预设命令 / 自定义帧 / 报文日志），以及刷新、实时刷新、导出 JSON、断开连接。
 
@@ -199,13 +199,16 @@ MIPB_SELFTEST_OUT=/tmp/mipb.png ./build/macos/Build/Products/Debug/mipb_infochec
 没有设备时也能预览布局（载入一份真机快照 JSON，不连接设备）：
 
 ```bash
-# 桌面：正常启动即可读环境变量，无需自测模式
-MIPB_DEMO_FIXTURE=$PWD/apps/flutter/test/fixtures/readall.json ./build/macos/.../mipb_infochecker
+# 在项目根目录运行（macOS）
+(cd apps/flutter && flutter build macos --debug)
+MIPB_DEMO_FIXTURE="$PWD/apps/flutter/test/fixtures/readall.json" \
+  ./apps/flutter/build/macos/Build/Products/Debug/mipb_infochecker.app/Contents/MacOS/mipb_infochecker
+
 # 手机：把快照放进 assets/data/ 并在 pubspec.yaml 里登记，然后
-flutter build apk --debug --dart-define=MIPB_DEMO_ASSET=assets/data/demo_snapshot.json
+(cd apps/flutter && flutter build apk --debug --dart-define=MIPB_DEMO_ASSET=assets/data/demo_snapshot.json)
 ```
 
-快照同时接受两种格式：导出的裸快照 `{ device, battery, cells, ... }`，以及 FFI 外层 `{ ok: true, data: { ... } }`。演示模式会标明「未连接设备」，禁用真实设备命令、实时刷新和退出数据模式，仍可查看与导出。
+快照同时接受两种格式：导出的裸快照 `{ device, battery, cells, ... }`，以及 FFI 外层 `{ ok: true, data: { ... } }`。演示模式会标明「未连接设备」，禁用真实设备命令、实时刷新和退出数据模式，归档只读，仍可查看与导出快照。
 
 ### 界面与信息优先级
 

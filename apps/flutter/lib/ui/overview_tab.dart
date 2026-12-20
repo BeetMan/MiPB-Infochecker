@@ -381,25 +381,30 @@ class _DeviceHeader extends StatelessWidget {
                   ),
               ],
             ),
-            const Divider(height: 22),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilterChip(
-                  selected: mine,
-                  onSelected: (value) => _setMine(context, value),
-                  avatar: Icon(mine ? Icons.star : Icons.star_border, size: 18),
-                  label: Text(mine ? '我的充电宝' : '这是我的充电宝'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _saveRecord(context),
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: const Text('保存本次记录'),
-                ),
-              ],
-            ),
+            if (!controller.demoMode) ...[
+              const Divider(height: 22),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilterChip(
+                    selected: mine,
+                    onSelected: (value) => _setMine(context, value),
+                    avatar: Icon(
+                      mine ? Icons.star : Icons.star_border,
+                      size: 18,
+                    ),
+                    label: Text(mine ? '我的充电宝' : '这是我的充电宝'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _saveRecord(context),
+                    icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                    label: const Text('保存本次记录'),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

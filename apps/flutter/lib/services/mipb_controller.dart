@@ -159,6 +159,7 @@ class MipbController extends ChangeNotifier {
   }
 
   Future<void> setMine(bool mine, {Snapshot? target}) async {
+    if (demoMode) return;
     final current = target ?? snapshot;
     if (current == null) return;
     await records.setMine(current, mine);
@@ -169,6 +170,7 @@ class MipbController extends ChangeNotifier {
   ///
   /// [target] 允许界面把失败重试绑定到首次操作的快照；未传入时使用当前快照。
   Future<RecordChange?> saveRecord({Snapshot? target}) async {
+    if (demoMode) return null;
     final current = target ?? snapshot;
     if (current == null) return null;
     final change = await records.addRecord(current);
@@ -177,6 +179,7 @@ class MipbController extends ChangeNotifier {
   }
 
   Future<void> deleteRecord(int index) async {
+    if (demoMode) return;
     final sn = snapshot?.device.sn;
     if (sn == null) return;
     await records.deleteRecord(sn, index);
@@ -185,11 +188,13 @@ class MipbController extends ChangeNotifier {
 
   /// 按选中的记录对象删除，重试时沿用原设备和记录。
   Future<void> deleteMatchingRecord(String sn, ReadRecord record) async {
+    if (demoMode) return;
     await records.deleteMatchingRecord(sn, record);
     notifyListeners();
   }
 
   Future<void> clearRecords({String? deviceSn}) async {
+    if (demoMode) return;
     final sn = deviceSn ?? snapshot?.device.sn;
     if (sn == null) return;
     await records.clearRecords(sn);

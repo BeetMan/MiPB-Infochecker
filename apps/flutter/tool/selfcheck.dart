@@ -1,4 +1,4 @@
-// 纯 Dart 自检（不依赖 flutter test，本机 `flutter test` 会卡在编译阶段）：
+// 纯 Dart 自检：
 //
 //   dart run tool/selfcheck.dart
 //
@@ -63,8 +63,20 @@ void main() {
         parsed == null ? 'null' : '${parsed.fixed.assemblyFactory} / ${parsed.fixed.productionDate}');
   }
   final history = snapshot.history;
-  check('历史记录结构', history == null || history.records.isNotEmpty || history.filtered.isEmpty,
-      history == null ? '未读取（设备历史异常条数为 0）' : '${history.records.length} 条');
+  final rawHistory = snapshot.json['history'];
+  check(
+    '历史记录结构',
+    history == null
+        ? rawHistory == null
+        : rawHistory is Map &&
+            rawHistory['records'] is List &&
+            rawHistory['filtered'] is List &&
+            history.records.length == (rawHistory['records'] as List).length &&
+            history.filtered.length == (rawHistory['filtered'] as List).length,
+    history == null
+        ? '未读取'
+        : '有效 ${history.records.length} 条，已过滤 ${history.filtered.length} 条',
+  );
   check('原始帧', snapshot.raw.isNotEmpty, '${snapshot.raw.length} 个字段');
 
   if (_failures > 0) {
