@@ -19,7 +19,7 @@ class MipbFfi {
   static ffi.DynamicLibrary _open() {
     if (Platform.isAndroid) return ffi.DynamicLibrary.open('libmipb_ffi.so');
     if (Platform.isIOS) return ffi.DynamicLibrary.process();
-    if (Platform.isWindows) return _openWithCandidates(const ['mipb_ffi.dll']);
+    if (Platform.isWindows) return _openWindows();
     if (Platform.isMacOS) return _openMacOS();
     return _openLinux();
   }
@@ -70,6 +70,33 @@ class MipbFfi {
     for (var i = 0; i < 12; i++) {
       candidates.add('${dir.path}/target/release/$name');
       candidates.add('${dir.path}/target/debug/$name');
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
+    return _openWithCandidates(candidates);
+  }
+
+  /// Windows：与 macOS / Linux 一样支持 MIPB_LIB_DIR、可执行文件旁（含 lib 子目录）
+  /// 以及从可执行文件向上查找仓库里的 `target/{release,debug}`（开发期）。
+  static ffi.DynamicLibrary _openWindows() {
+    const name = 'mipb_ffi.dll';
+    final candidates = <String>[];
+
+    final envDir = Platform.environment['MIPB_LIB_DIR'] ??
+        const String.fromEnvironment('MIPB_LIB_DIR', defaultValue: '');
+    if (envDir.isNotEmpty) candidates.add('$envDir\\$name');
+
+    final exeDir = File(Platform.resolvedExecutable).parent;
+    // 构建产物会在 exe 同目录放一份 DLL；放在前面，打包版不依赖仓库目录。
+    candidates.add('${exeDir.path}\\$name');
+    candidates.add(name);
+    candidates.add('${exeDir.path}\\lib\\$name');
+
+    var dir = exeDir;
+    for (var i = 0; i < 12; i++) {
+      candidates.add('${dir.path}\\target\\release\\$name');
+      candidates.add('${dir.path}\\target\\debug\\$name');
       final parent = dir.parent;
       if (parent.path == dir.path) break;
       dir = parent;

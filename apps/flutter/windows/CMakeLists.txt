@@ -81,6 +81,16 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# Rust 协议核心：和可执行文件放在同一目录，随 Windows 构建一起安装。
+# 先在仓库根目录执行 `cargo build --release -p mipb-ffi`；可用 -DMIPB_FFI_DLL=<path> 覆盖路径。
+set(MIPB_FFI_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../../../target/release/mipb_ffi.dll"
+  CACHE FILEPATH "Path to the Rust protocol core DLL")
+if(NOT EXISTS "${MIPB_FFI_DLL}")
+  message(FATAL_ERROR "找不到 ${MIPB_FFI_DLL}；请先在仓库根目录执行 cargo build --release -p mipb-ffi")
+endif()
+install(FILES "${MIPB_FFI_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

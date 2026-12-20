@@ -45,7 +45,17 @@ cd apps/flutter && flutter run -d macos
 
 也可以一步到位：`scripts/dev-macos.sh`（构建 Rust → 构建 Flutter → 启动 App）。
 
-Flutter 侧会在这些位置查找动态库（按顺序）：环境变量 `MIPB_LIB_DIR` → 系统默认库路径 → App 包内 `Contents/Frameworks` → 从可执行文件向上 12 层内的 `target/{release,debug}`。开发期无需手动拷贝。
+Windows 桌面（PowerShell 7 + Flutter 3.50.3 / Dart 3.14.3 已验证构建）用同目录下的一键脚本，它会构建 Rust → 构建 Flutter Windows → 启动 App；CMake 会把 `mipb_ffi.dll` 自动放到 exe 旁：
+
+```powershell
+pwsh scripts/dev-windows.ps1                 # debug 构建并启动
+pwsh scripts/dev-windows.ps1 -Release        # release 构建并启动
+pwsh scripts/dev-windows.ps1 -NoRun          # 只构建
+# 无设备时用真机快照进入演示模式（只读、不发送命令）
+pwsh scripts/dev-windows.ps1 -DemoFixture apps/flutter/test/fixtures/readall.json
+```
+
+Flutter 侧查找动态库的顺序：环境变量 `MIPB_LIB_DIR` → 可执行文件旁的打包库（Windows 还会查 exe 旁的 `lib` 子目录，macOS 为 `Contents/Frameworks`）→ 系统默认搜索路径 → 从可执行文件向上 12 层内的 `target/{release,debug}`。Windows 构建依赖先执行过 `cargo build --release -p mipb-ffi`（脚本已自动做），开发期无需手动拷贝 DLL。
 
 ### TypeScript 旧栈（保留）
 
@@ -280,7 +290,8 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 | --- | --- | --- |
 | macOS | Flutter GUI（Rust + hidapi） | ✅ 已真机验证（WPB0525S） |
 | Android | Flutter GUI + 推送式传输（`UsbManager` 读写 HID） | ✅ 布局与演示已在 OPPO PKJ110 / Android 17 验证；本轮连接/退出需复验 |
-| Windows / Linux | Flutter GUI（Rust + hidapi） | 代码就绪，未实机验证 |
+| Windows | Flutter GUI（Rust + hidapi） | 已在本机构建并启动（演示快照）；真机连接未验证 |
+| Linux | Flutter GUI（Rust + hidapi） | 代码就绪，未实机验证 |
 | iOS / iPadOS | 无公开 USB HID 主机 API，**无法直连** | 只能「充电宝插电脑 + 手机经桥接查看」 |
 | macOS / Windows / Linux | CLI（node-hid）；WebHID 直连（Chromium 系浏览器）；桥接 | ✅ 旧栈，已验证 |
 | Android | WebHID 直连（Chrome 158+ / API 37+）；或经电脑桥接访问 | 旧栈 |
@@ -312,7 +323,7 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 - WebHID 直连路径需要用户在系统设备选择器中手动选择设备，无法自动化验证；桥接路径已完整实测。
 - 设备必须先连按 8 次按键进入数据传输模式；若意外退出，重新连按 8 次即可。
 - 型号库与电芯编码字典来自官网前端资源，官网更新后运行 `npm run sync-data`，一次更新 TS、Rust 与 Flutter 数据并比较三端内容。
-- Flutter 动态库目前靠加载器按路径查找，尚未做正式打包（macOS 建议放进 `Contents/Frameworks`；Android 已由 `scripts/build-android.sh` 放进 `jniLibs`）。
+- Flutter 动态库目前靠加载器按路径查找。Windows 已由 CMake 自动放到 exe 旁，Android 已由 `scripts/build-android.sh` 放进 `jniLibs`；macOS 尚未做正式打包（建议放进 `Contents/Frameworks`）。
 - Android 只编译了 `arm64-v8a`；需要 32 位设备时用 `ABIS="arm64-v8a armeabi-v7a" scripts/build-android.sh`。
 - iOS 端未实现（系统无公开 USB HID 主机 API，无法直连）。
 - Android 写报告依赖设备端点：优先中断 OUT 端点，实测小米充电宝可用；若某机型只有控制传输，会自动回退到 HID `SET_REPORT`。
