@@ -15,7 +15,7 @@ echo "==> 构建 Flutter macOS（debug）"
 cd "$ROOT/apps/flutter"
 flutter build macos --debug
 
-APP="./build/macos/Build/Products/Debug/mipb_infochecker.app/Contents/MacOS/mipb_infochecker"
+APP="./build/macos/Build/Products/Debug/MiPB InfoChecker.app/Contents/MacOS/MiPB InfoChecker"
 
 if [[ "${1:-}" == "--selftest" ]]; then
   OUT="${MIPB_SELFTEST_OUT:-/tmp/mipb-flutter.png}"

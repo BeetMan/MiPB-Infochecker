@@ -17,6 +17,8 @@ const List<String> _fontFallback = [
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('assets/licenses/MIT.txt');
+    yield LicenseEntryWithLineBreaks(const ['MiPB InfoChecker'], license);
     final text = await rootBundle.loadString('assets/licenses/MiSans-LICENSE.txt');
     yield LicenseEntryWithLineBreaks(const ['MiSans'], text);
   });
@@ -39,7 +41,7 @@ class MipbApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '小米充电宝详情工具',
+      title: 'MiPB InfoChecker',
       debugShowCheckedModeBanner: false,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),

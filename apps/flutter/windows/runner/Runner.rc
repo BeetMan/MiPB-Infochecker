@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "net.mieco" "\0"
-            VALUE "FileDescription", "mipb_infochecker" "\0"
+            VALUE "FileDescription", "MiPB InfoChecker" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "mipb_infochecker" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 net.mieco. All rights reserved." "\0"
+            VALUE "InternalName", "MiPB InfoChecker" "\0"
+            VALUE "LegalCopyright", "Copyright (c) 2026 BeetMan" "\0"
             VALUE "OriginalFilename", "mipb_infochecker.exe" "\0"
-            VALUE "ProductName", "mipb_infochecker" "\0"
+            VALUE "ProductName", "MiPB InfoChecker" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

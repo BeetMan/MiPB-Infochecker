@@ -1,19 +1,64 @@
-# MiPB-Infochecker
+<p align="center"><img src="apps/flutter/assets/icon.png" width="92" alt="MiPB InfoChecker"></p>
 
-小米充电宝详情读取工具（跨平台）：**Rust 协议核心 + Flutter 全平台 GUI**，另有 TypeScript 协议核心、命令行与 Web/PWA 界面。
+# MiPB InfoChecker
 
-复刻自官方网页版 <https://powerbank.mieco.net/>（React + WebHID，仅支持桌面 Chromium），并额外提供官方没有的能力：桌面/手机原生 GUI、命令行、离线报文解析、任意浏览器/手机经本机桥接查看、报文录制与调试台。
+通过 USB 读取小米充电宝的电量、健康度、循环次数、电芯状态和历史异常。可以在本机按设备保存读数，比较前后变化。
 
-已在真机验证：**小米金沙江充电宝 超薄磁吸 5000 27W（WPB0525S，型号 ID 10）**。
+本项目独立开发，非小米官方应用。小米提供的网页版见 [小米充电宝详情查询](https://powerbank.mieco.net/)。
 
----
+[下载安装包](https://github.com/BeetMan/MiPB-Infochecker/releases) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/BeetMan/MiPB-Infochecker/issues) · [从源码构建](#从源码构建)
+
+## 安装
+
+在 GitHub Releases 的 Assets 中选择对应平台的文件。首版发布前可从源码构建。
+
+| 平台 | 文件 | 安装方式 |
+| --- | --- | --- |
+| macOS 12 及以上 | macOS-universal.dmg | 支持 Apple Silicon 和 Intel。打开后拖入「应用程序」 |
+| Windows x64 | Windows-x64.zip | 完整解压后运行 `mipb_infochecker.exe`，保留旁边的 DLL 和 data 文件夹 |
+| Android ARM64 | Android-arm64.apk | 在支持 USB Host / OTG 的手机上安装，按系统提示允许 USB 访问 |
+
+## 连接充电宝
+
+1. 查看「支持型号」中的指定接口。手机从右上角「更多」进入，桌面从侧栏进入。
+2. 用支持数据传输的 USB-C 线连接电脑或手机。WPB0525S 使用 C1 口。
+3. **连续快速按 8 次充电宝按键**进入数据传输模式，然后在应用里选择设备并连接。
+
+型号列表共 14 款，包括 WPB0525S、WPB1007ZX、WPB1025S 等。完整列表和接口要求见[型号数据](apps/flutter/assets/data/models.json)中 `isShow` 为真的条目。已用小米金沙江充电宝超薄磁吸 5000 27W（WPB0525S）验证核心通信。各平台进度见[平台支持](#平台支持)。
+
+## 界面预览
+
+桌面端深色主题及手机布局，使用脱敏演示快照。
+
+![桌面端概览](docs/screenshots/v1-desktop.png)
+
+<p align="center">
+  <img src="docs/screenshots/v1-phone-overview.png" width="36%" alt="手机概览">
+  <img src="docs/screenshots/v1-phone-cells.png" width="36%" alt="手机电芯详情">
+</p>
+
+## 常见问题
+
+**找不到设备？** 检查线材、指定接口和数据传输模式。Android 部分机型需在系统设置开启 OTG。请关闭正在占用设备的其他应用或网页，再重新扫描。
+
+**断开后为什么还能连接？** 普通断开只释放当前连接。要退出数据模式，选择「更多 → 让充电宝退出数据传输模式」。之后再次读取需重新连按 8 次。
+
+**没有异常记录就代表电芯正常吗？** 零条记录只表示没有读到对应的历史异常。读取不完整时，界面会提示失败原因及已保留的记录数。
+
+## 隐私与反馈
+
+Flutter 应用将保存的记录保存在本机，按设备 SN 归档。完整 JSON、剪贴板内容及调试报文可能包含序列号和电芯编码。
+
+提交问题时，优先使用「更多 → 导出脱敏 JSON（反馈用）」。脱敏文件保留型号、采集时间、读数和历史异常，移除 SN、握手扩展、原始响应帧和电芯编码。分享前请检查文件和截图。完整备份请使用「导出完整 JSON」。
+
+版本、协议核心和字体许可见「更多 → 关于」。发布维护见[打包说明](docs/release.md)和[真机验收清单](docs/device-acceptance.md)。
 
 ## 目录结构
 
 ```
 crates/mipb-core    Rust 协议核心（CRC8 / 帧编解码 / 全部解码器 / 型号库 / 电芯编码字典 / 传输无关的客户端）
 crates/mipb-ffi     C ABI 封装（hidapi 传输 + 宿主回调传输），供 Flutter / 原生宿主调用
-apps/flutter        Flutter GUI（macOS / Windows / Linux / Android / iOS），手写 Dart FFI 绑定
+apps/flutter        Flutter GUI（macOS / Windows / Linux / Android），手写 Dart FFI 绑定
 packages/protocol   纯 TypeScript、零依赖的协议核心（Rust 移植的规范来源，保留未删）
 apps/cli            node-hid 跨平台命令行 + 无依赖 HTTP/SSE 本地桥接服务
 apps/web            Vite + React 18 + 纯 CSS 的 Web/PWA（WebHID 直连 与 桥接 双通道）
@@ -25,7 +70,7 @@ tools/              官网数据提取脚本（型号库、电芯编码字典）
 
 ---
 
-## 快速开始
+## 从源码构建
 
 ### Rust 核心 + Flutter GUI（主线）
 
@@ -63,7 +108,7 @@ macOS 和 Linux 也支持 `MIPB_LIB_DIR`、系统默认搜索路径及仓库内�
 
 ```bash
 npm install          # 安装依赖（node-hid 在 macOS 上无需额外授权）
-npm test             # 33 项单元测试
+npm test             # 协议与桥接测试
 npm run typecheck    # 三个子项目类型检查
 npm run build        # 构建 Web 界面到 apps/web/dist
 ```
@@ -204,7 +249,7 @@ macOS 侧**已关闭 App Sandbox**（`macos/Runner/*.entitlements`）：沙箱�
 
 ```bash
 cd apps/flutter && flutter build macos --debug
-MIPB_SELFTEST_OUT=/tmp/mipb.png ./build/macos/Build/Products/Debug/mipb_infochecker.app/Contents/MacOS/mipb_infochecker
+MIPB_SELFTEST_OUT=/tmp/mipb.png "./build/macos/Build/Products/Debug/MiPB InfoChecker.app/Contents/MacOS/MiPB InfoChecker"
 # 或 scripts/dev-macos.sh --selftest（会依次截取 概览/电芯/调试台/支持型号）
 ```
 
@@ -214,7 +259,7 @@ MIPB_SELFTEST_OUT=/tmp/mipb.png ./build/macos/Build/Products/Debug/mipb_infochec
 # 在项目根目录运行（macOS）
 (cd apps/flutter && flutter build macos --debug)
 MIPB_DEMO_FIXTURE="$PWD/apps/flutter/test/fixtures/readall.json" \
-  ./apps/flutter/build/macos/Build/Products/Debug/mipb_infochecker.app/Contents/MacOS/mipb_infochecker
+  "./apps/flutter/build/macos/Build/Products/Debug/MiPB InfoChecker.app/Contents/MacOS/MiPB InfoChecker"
 
 # 手机：把快照放进 assets/data/ 并在 pubspec.yaml 里登记，然后
 (cd apps/flutter && flutter build apk --debug --dart-define=MIPB_DEMO_ASSET=assets/data/demo_snapshot.json)
@@ -269,7 +314,7 @@ Android 上 hidapi 不可用（需要 libusb / root），所以走「推送式�
 
 ```
 scripts/build-android.sh      # cargo-ndk 交叉编译 → android/app/src/main/jniLibs/arm64-v8a/libmipb_ffi.so
-flutter build apk --debug     # 或 flutter run -d <手机>
+(cd apps/flutter && flutter build apk --debug)
 ```
 
 - `MipbUsbPlugin.kt`（MethodChannel `net.mieco.mipb/usb` + EventChannel `…/events`）用 `UsbManager`
@@ -303,7 +348,7 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 
 ## 界面字体
 
-Flutter GUI 各平台统一使用小米 [MiSans](https://hyperos.mi.com/font) 4.009（Regular / Medium / Semibold / Bold 四个官方静态字重，未修改字体文件；官方包 `MiSans.zip`）。MiSans 版权归小米所有，按《MiSans 字体知识产权许可协议》使用，许可全文见 [MiSans-LICENSE.txt](apps/flutter/assets/licenses/MiSans-LICENSE.txt) 与 [MiSans-LICENSE.pdf](apps/flutter/assets/licenses/MiSans-LICENSE.pdf)，应用内「更多 → 字体与许可」也可查看。调试台十六进制报文仍使用等宽字体，MiSans 仅作为其缺字回退。
+Flutter GUI 各平台统一使用小米 [MiSans](https://hyperos.mi.com/font) 4.009（Regular / Medium / Semibold / Bold 四个官方静态字重，未修改字体文件；官方包 `MiSans.zip`）。MiSans 版权归小米所有，按《MiSans 字体知识产权许可协议》使用，许可全文见 [MiSans-LICENSE.txt](apps/flutter/assets/licenses/MiSans-LICENSE.txt) 与 [MiSans-LICENSE.pdf](apps/flutter/assets/licenses/MiSans-LICENSE.pdf)，应用内「更多 → 关于 → 字体与开源许可」也可查看。调试台十六进制报文仍使用等宽字体，MiSans 仅作为其缺字回退。
 
 ---
 
@@ -331,9 +376,13 @@ Flutter GUI 各平台统一使用小米 [MiSans](https://hyperos.mi.com/font) 4.
 - WebHID 直连路径需要用户在系统设备选择器中手动选择设备，无法自动化验证；桥接路径已完整实测。
 - 设备必须先连按 8 次按键进入数据传输模式；若意外退出，重新连按 8 次即可。
 - 型号库与电芯编码字典来自官网前端资源，官网更新后运行 `npm run sync-data`，一次更新 TS、Rust 与 Flutter 数据并比较三端内容。
-- Flutter 动态库目前靠加载器按路径查找。Windows 与 Linux 已由 CMake 自动随包安装（Windows 放 exe 旁，Linux 放 `bundle/lib/`），Android 已由 `scripts/build-android.sh` 放进 `jniLibs`；macOS 尚未做正式打包（建议放进 `Contents/Frameworks`）。
+- Flutter 动态库目前靠加载器按路径查找。Windows 与 Linux 已由 CMake 自动随包安装（Windows 放 exe 旁，Linux 放 `bundle/lib/`），Android 已由 `scripts/build-android.sh` 放进 `jniLibs`；macOS 发布脚本将通用动态库放入 `Contents/Frameworks`。
 - Android 只编译了 `arm64-v8a`；需要 32 位设备时用 `ABIS="arm64-v8a armeabi-v7a" scripts/build-android.sh`。
 - iOS 端未实现（系统无公开 USB HID 主机 API，无法直连）。
 - Android 写报告依赖设备端点：优先中断 OUT 端点，实测小米充电宝可用；若某机型只有控制传输，会自动回退到 HID `SET_REPORT`。
 - macOS 版关闭了 App Sandbox，因此无法上架 Mac App Store（可自行签名分发）。
 - 真机输入与预期字段集中在 `testdata/protocol-vectors.json`，Rust 与 TypeScript 测试各自解析同一份向量；传输层测试仍各自保留。
+
+## 代码与资源许可
+
+项目自有代码采用 [MIT 许可](LICENSE)，版权归 BeetMan 所有。MiSans 适用[官方字体许可](apps/flutter/assets/licenses/MiSans-LICENSE.txt)。型号数据、电芯编码字典和第三方组件的权利归各自权利人所有，来源见[数据来源](#数据来源)。

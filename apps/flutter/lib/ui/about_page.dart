@@ -1,0 +1,114 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/mipb_controller.dart';
+
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key, required this.controller});
+
+  final MipbController controller;
+  static const _repo = 'https://github.com/BeetMan/MiPB-Infochecker';
+
+  Future<void> _open(BuildContext context, String url) async {
+    try {
+      if (await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } catch (_) {
+      // 无默认浏览器时仍可复制地址。
+    }
+    if (context.mounted) {
+      showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('请复制到浏览器打开'),
+          content: SelectableText(url),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('关于')),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+            children: [
+              Image.asset('assets/icon.png', height: 84),
+              const SizedBox(height: 12),
+              Text(
+                'MiPB InfoChecker',
+                style: theme.textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              FutureBuilder<PackageInfo>(
+                future: PackageInfo.fromPlatform(),
+                builder: (_, result) => Text(
+                  result.hasData
+                      ? 'v${result.data!.version}  ·  构建 ${result.data!.buildNumber}'
+                      : '',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '独立开发的小米充电宝详情工具，非小米官方应用。',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              ListenableBuilder(
+                listenable: controller,
+                builder: (_, _) => Column(
+                  children: [
+                    ListTile(
+                      title: const Text('协议核心'),
+                      trailing: Text(controller.coreVersion),
+                    ),
+                    ListTile(
+                      title: const Text('型号列表'),
+                      trailing: Text(
+                        '${controller.models.where((m) => m.isShow).length} 款',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                title: const Text('GitHub 项目'),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => _open(context, _repo),
+              ),
+              ListTile(
+                title: const Text('反馈问题'),
+                subtitle: const Text('请使用脱敏 JSON，并遮盖截图中的设备编号。'),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => _open(context, '$_repo/issues/new'),
+              ),
+              ListTile(
+                title: const Text('字体与开源许可'),
+                subtitle: const Text('MiPB InfoChecker · MiSans · 第三方组件'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'MiPB InfoChecker',
+                  applicationLegalese: '界面字体：MiSans\nCopyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved.',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

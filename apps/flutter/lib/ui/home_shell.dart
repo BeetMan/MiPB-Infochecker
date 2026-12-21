@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/mipb_controller.dart';
+import 'about_page.dart';
 import 'cells_tab.dart';
 import 'console_tab.dart';
 import 'layout_sync.dart';
@@ -177,9 +180,26 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _export() async {
-    final path = await controller.exportSnapshot();
-    _toast(path == null ? '当前没有可导出的数据' : '已导出到 $path');
+  Future<void> _export({required bool redacted}) async {
+    try {
+      final text = controller.snapshotJson(redacted: redacted);
+      if (text.isEmpty) {
+        _toast('当前没有可导出的数据');
+        return;
+      }
+      final stamp = DateTime.now().toIso8601String().split('.').first.replaceAll(':', '-');
+      final kind = redacted ? 'redacted' : 'snapshot';
+      final uri = await FilePicker.saveFile(
+        fileName: 'mipb-$kind-$stamp.json',
+        bytes: utf8.encode(text),
+        mimeType: 'application/json',
+        dialogTitle: redacted ? '保存脱敏 JSON' : '保存完整 JSON',
+      );
+      if (uri == null) return;
+      _toast(uri.isScheme('file') ? '已保存到 ${uri.toFilePath()}' : 'JSON 文件已保存');
+    } catch (error) {
+      _toast('导出失败，请检查保存位置和写入权限。$error');
+    }
   }
 
   Future<void> _copyJson() async {
@@ -189,7 +209,7 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
-    _toast('已复制 JSON 到剪贴板');
+    _toast('已复制完整 JSON 到剪贴板');
   }
 
   Future<void> _exitDataMode() async {
@@ -296,11 +316,15 @@ class _HomeShellState extends State<HomeShell> {
                     const PopupMenuDivider(),
                     const PopupMenuItem(
                       value: 'export',
-                      child: Text('导出 JSON 文件'),
+                      child: Text('导出完整 JSON'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'redacted',
+                      child: Text('导出脱敏 JSON（反馈用）'),
                     ),
                     const PopupMenuItem(
                       value: 'copy',
-                      child: Text('复制 JSON 到剪贴板'),
+                      child: Text('复制完整 JSON 到剪贴板'),
                     ),
                     const PopupMenuDivider(),
                     for (final seconds in const [2, 5, 10, 30])
@@ -328,8 +352,8 @@ class _HomeShellState extends State<HomeShell> {
                     ],
                     const PopupMenuDivider(),
                     const PopupMenuItem(
-                      value: 'licenses',
-                      child: Text('字体与许可'),
+                      value: 'about',
+                      child: Text('关于'),
                     ),
                   ],
                 ),
@@ -469,17 +493,18 @@ class _HomeShellState extends State<HomeShell> {
       case 'models':
         _openModels();
       case 'export':
-        _export();
+        _export(redacted: false);
+      case 'redacted':
+        _export(redacted: true);
       case 'copy':
         _copyJson();
       case 'exit-data-mode':
         _exitDataMode();
-      case 'licenses':
-        showLicensePage(
-          context: context,
-          applicationName: 'MiPB-Infochecker',
-          applicationLegalese: '界面字体：MiSans\n'
-              'Copyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved.',
+      case 'about':
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AboutPage(controller: controller),
+          ),
         );
       default:
         if (value.startsWith('interval-')) {

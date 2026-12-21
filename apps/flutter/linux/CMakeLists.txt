@@ -129,7 +129,7 @@ if(NOT EXISTS "${_MIPB_FFI_SO_RESOLVED}")
   endif()
 endif()
 install(FILES "${_MIPB_FFI_SO_RESOLVED}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-  COMPONENT Runtime)
+  RENAME libmipb_ffi.so COMPONENT Runtime)
 
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"

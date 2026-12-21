@@ -795,41 +795,12 @@ class MipbController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// 导出当前快照为 JSON 文件，返回保存路径
-  Future<String?> exportSnapshot() async {
-    final current = snapshot;
-    if (current == null) return null;
-    final directory = _exportDirectory();
-    if (directory == null) return null;
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .replaceAll(':', '-')
-        .split('.')
-        .first;
-    final file = File('${directory.path}/mipb-snapshot-$stamp.json');
-    await file.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(current.json),
-    );
-    return file.path;
-  }
-
-  String snapshotJson() {
+  String snapshotJson({bool redacted = false}) {
     final current = snapshot;
     if (current == null) return '';
-    return const JsonEncoder.withIndent('  ').convert(current.json);
-  }
-
-  Directory? _exportDirectory() {
-    final home =
-        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
-    final candidates = <Directory>[
-      if (home != null) Directory('$home/Desktop'),
-      if (home != null) Directory('$home/Documents'),
-      Directory.systemTemp,
-    ];
-    for (final directory in candidates) {
-      if (directory.existsSync()) return directory;
-    }
-    return Directory.current;
+    return const JsonEncoder.withIndent('  ').convert(
+      redacted ? feedbackSnapshot(current.json) : current.json,
+    );
   }
 
   // ---------------------------------------------------------------------------

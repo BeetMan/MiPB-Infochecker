@@ -19,3 +19,39 @@ Map<String, dynamic> unwrapSnapshotJson(Object? decoded) {
   }
   throw const FormatException('无法识别的快照格式：需要裸快照或 FFI data 外层');
 }
+
+/// 反馈用快照只保留诊断字段。原始帧、握手扩展和解析后的编码均可能包含设备标识。
+Map<String, dynamic> feedbackSnapshot(Map<String, dynamic> source) {
+  final device = source['device'] as Map;
+  final transport = source['transport'] as Map?;
+  return {
+    'redacted': true,
+    for (final key in [
+      'capturedAt',
+      'battery',
+      'cells',
+      'history',
+      'tempModel',
+    ])
+      if (source.containsKey(key)) key: source[key],
+    'device': {
+      for (final key in [
+        'modelId',
+        'model',
+        'name',
+        'nameEn',
+        'chargingStatus',
+      ])
+        if (device.containsKey(key)) key: device[key],
+    },
+    'transport': {
+      for (final key in ['vendorId', 'productId'])
+        if (transport?.containsKey(key) == true) key: transport![key],
+    },
+    'cellIds': [
+      for (final cell
+          in (source['cellIds'] as List? ?? const []).whereType<Map>())
+        {'cellIndex': cell['cellIndex'], 'status': cell['status']},
+    ],
+  };
+}
