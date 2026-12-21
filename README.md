@@ -10,12 +10,13 @@
 
 ## 安装
 
-在 GitHub Releases 的 Assets 中选择对应平台的文件。首版发布前可从源码构建。
+> **验证范围**　目前仅在小米金沙江 5000 新版（WPB0525S，超薄磁吸 5000 27W）上得到充分验证。其他型号的兼容性有待实测。
+
+[v1.0.0 正式版](https://github.com/BeetMan/MiPB-Infochecker/releases/tag/v1.0.0) 提供 macOS 和 Android 安装包。Windows x64 和 Linux 暂需从源码构建。
 
 | 平台 | 文件 | 安装方式 |
 | --- | --- | --- |
 | macOS 12 及以上 | macOS-universal.dmg | 支持 Apple Silicon 和 Intel。打开后拖入「应用程序」 |
-| Windows x64 | Windows-x64.zip | 完整解压后运行 `mipb_infochecker.exe`，保留旁边的 DLL 和 data 文件夹 |
 | Android ARM64 | Android-arm64.apk | 在支持 USB Host / OTG 的手机上安装，按系统提示允许 USB 访问 |
 
 ## 连接充电宝
@@ -24,7 +25,7 @@
 2. 用支持数据传输的 USB-C 线连接电脑或手机。WPB0525S 使用 C1 口。
 3. **连续快速按 8 次充电宝按键**进入数据传输模式，然后在应用里选择设备并连接。
 
-型号列表共 14 款，包括 WPB0525S、WPB1007ZX、WPB1025S 等。完整列表和接口要求见[型号数据](apps/flutter/assets/data/models.json)中 `isShow` 为真的条目。已用小米金沙江充电宝超薄磁吸 5000 27W（WPB0525S）验证核心通信。各平台进度见[平台支持](#平台支持)。
+型号列表共 14 款，包括 WPB0525S、WPB1007ZX、WPB1025S 等。完整列表和接口要求见[型号数据](apps/flutter/assets/data/models.json)中 `isShow` 为真的条目。各平台进度见[平台支持](#平台支持)。
 
 ## 界面预览
 
