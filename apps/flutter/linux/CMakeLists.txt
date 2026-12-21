@@ -100,6 +100,37 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# Rust 协议核心：随 Linux bundle 安装到 lib/ 目录，使打包产物可独立运行。
+# 可用 -DMIPB_FFI_SO=<path> 显式指定；未指定时优先使用 target/release，
+# Debug 构建下若仅有 target/debug 则回退使用。
+set(MIPB_FFI_SO "" CACHE FILEPATH "Optional path to the Rust protocol core shared library")
+if(MIPB_FFI_SO)
+  set(_MIPB_FFI_SO_RESOLVED "${MIPB_FFI_SO}")
+else()
+  set(_MIPB_FFI_RELEASE_SO "${CMAKE_CURRENT_SOURCE_DIR}/../../../target/release/libmipb_ffi.so")
+  set(_MIPB_FFI_DEBUG_SO "${CMAKE_CURRENT_SOURCE_DIR}/../../../target/debug/libmipb_ffi.so")
+  if(EXISTS "${_MIPB_FFI_RELEASE_SO}")
+    set(_MIPB_FFI_SO_RESOLVED "${_MIPB_FFI_RELEASE_SO}")
+  elseif(CMAKE_BUILD_TYPE STREQUAL "Debug" AND EXISTS "${_MIPB_FFI_DEBUG_SO}")
+    set(_MIPB_FFI_SO_RESOLVED "${_MIPB_FFI_DEBUG_SO}")
+  else()
+    set(_MIPB_FFI_SO_RESOLVED "${_MIPB_FFI_RELEASE_SO}")
+  endif()
+endif()
+if(NOT EXISTS "${_MIPB_FFI_SO_RESOLVED}")
+  if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT MIPB_FFI_SO)
+    message(FATAL_ERROR
+      "找不到 libmipb_ffi.so；请先在仓库根目录执行 cargo build --release -p mipb-ffi"
+      "（或 Debug 调试时执行 cargo build -p mipb-ffi），或用 -DMIPB_FFI_SO=<path> 指定。")
+  else()
+    message(FATAL_ERROR
+      "找不到 ${_MIPB_FFI_SO_RESOLVED}；请先在仓库根目录执行 cargo build --release -p mipb-ffi"
+      "，或用 -DMIPB_FFI_SO=<path> 指定。")
+  endif()
+endif()
+install(FILES "${_MIPB_FFI_SO_RESOLVED}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

@@ -293,7 +293,7 @@ flutter build apk --debug     # 或 flutter run -d <手机>
 | macOS | Flutter GUI（Rust + hidapi） | ✅ 已真机验证（WPB0525S） |
 | Android | Flutter GUI + 推送式传输（`UsbManager` 读写 HID） | ✅ 布局与演示已在 OPPO PKJ110 / Android 17 验证；本轮连接/退出需复验 |
 | Windows x64 | Flutter GUI（Rust + hidapi） | ✅ WPB0525S 真机通信已验证（握手、全量读取、保活、普通断开后重连、主动退出数据模式）。GUI 已用演示快照启动，真机界面操作、拔插自动重连及双设备隔离待验收 |
-| Linux | Flutter GUI（Rust + hidapi） | 代码就绪，未实机验证 |
+| Linux | Flutter GUI（Rust + hidapi） | ✅ WPB0525S 真机通信与界面已验证（Omarchy / x86_64，需配置 udev 规则授权 `hidraw`）；主动退出、保活、拔插自动重连及双设备隔离待验收 |
 | iOS / iPadOS | 无公开 USB HID 主机 API，**无法直连** | 只能「充电宝插电脑 + 手机经桥接查看」 |
 | macOS / Windows / Linux | CLI（node-hid）；WebHID 直连（Chromium 系浏览器）；桥接 | ✅ 旧栈，已验证 |
 | Android | WebHID 直连（Chrome 158+ / API 37+）；或经电脑桥接访问 | 旧栈 |
@@ -331,7 +331,7 @@ Flutter GUI 各平台统一使用小米 [MiSans](https://hyperos.mi.com/font) 4.
 - WebHID 直连路径需要用户在系统设备选择器中手动选择设备，无法自动化验证；桥接路径已完整实测。
 - 设备必须先连按 8 次按键进入数据传输模式；若意外退出，重新连按 8 次即可。
 - 型号库与电芯编码字典来自官网前端资源，官网更新后运行 `npm run sync-data`，一次更新 TS、Rust 与 Flutter 数据并比较三端内容。
-- Flutter 动态库目前靠加载器按路径查找。Windows 已由 CMake 自动放到 exe 旁，Android 已由 `scripts/build-android.sh` 放进 `jniLibs`；macOS 尚未做正式打包（建议放进 `Contents/Frameworks`）。
+- Flutter 动态库目前靠加载器按路径查找。Windows 与 Linux 已由 CMake 自动随包安装（Windows 放 exe 旁，Linux 放 `bundle/lib/`），Android 已由 `scripts/build-android.sh` 放进 `jniLibs`；macOS 尚未做正式打包（建议放进 `Contents/Frameworks`）。
 - Android 只编译了 `arm64-v8a`；需要 32 位设备时用 `ABIS="arm64-v8a armeabi-v7a" scripts/build-android.sh`。
 - iOS 端未实现（系统无公开 USB HID 主机 API，无法直连）。
 - Android 写报告依赖设备端点：优先中断 OUT 端点，实测小米充电宝可用；若某机型只有控制传输，会自动回退到 HID `SET_REPORT`。

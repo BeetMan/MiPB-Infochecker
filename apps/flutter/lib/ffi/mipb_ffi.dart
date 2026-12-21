@@ -74,6 +74,9 @@ class MipbFfi {
       if (parent.path == dir.path) break;
       dir = parent;
     }
+
+    candidates.add('../../target/release/$name');
+    candidates.add('../../target/debug/$name');
     return _openWithCandidates(candidates);
   }
 
