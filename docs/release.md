@@ -31,6 +31,42 @@ pwsh scripts/release-windows.ps1
 
 脚本打包整个 Flutter Release 目录。在未安装开发工具的 Windows x64 电脑上解压并启动。若提示缺少 MSVCP 或 VCRUNTIME，安装 [Microsoft Visual C++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
 
+## Windows 与 Linux 云端构建
+
+在 GitHub Actions 中运行 [Windows and Linux release packages](../.github/workflows/desktop.yml)，使用 main 分支上的工作流，在 `tag` 填写已有的正式版标签。也可以通过 GitHub CLI 触发：
+
+```bash
+gh workflow run desktop.yml --ref main -f tag=v1.0.0
+```
+
+工作流检出指定标签，核对应用版本，分别在 Windows x64 和 Ubuntu 24.04 x86_64 上构建。测试会从仓库外启动应用，用演示快照打开概览和电芯页，并调用包内的 Rust 协议库检查版本与枚举接口。USB 真机通信按[验收清单](device-acceptance.md)另测。
+
+两个任务成功后，将运行编号填入下面的命令。工作流只有读取仓库的权限，发布由有写入权限的维护者执行。
+
+```bash
+run_id=替换为运行编号
+gh run download "$run_id" --pattern 'desktop-*' --dir dist --merge
+gh release upload v1.0.0 dist/MiPB-InfoChecker-1.0.0-Windows-x64.zip dist/MiPB-InfoChecker-1.0.0-Linux-x64.tar.gz
+```
+
+发布 Linux 版时保留 tar.gz，以便解压后保留可执行权限和库目录。Linux 桌面依赖和 USB 授权见 [README](../README.md#windows-与-linux-使用说明)。
+
+### Windows 安装向导
+
+将 ZIP 上传至对应 Release 后运行 [Windows installer](../.github/workflows/windows-setup.yml)。工作流直接解压已发布的便携包，用 Inno Setup 构建中英文安装向导，在临时 Windows 环境中验证安装、快捷方式、演示启动和卸载。
+
+```bash
+gh workflow run windows-setup.yml --ref main -f tag=v1.0.0
+```
+
+从本次安装向导工作流取回 EXE，追加到同一版本。
+
+```bash
+run_id=替换为安装向导运行编号
+gh run download "$run_id" --name windows-setup --dir dist
+gh release upload v1.0.0 dist/MiPB-InfoChecker-1.0.0-Windows-x64-Setup.exe
+```
+
 ## Android ARM64
 
 准备 Android SDK、Build Tools、NDK、JDK、Flutter、cargo-ndk 及 `aarch64-linux-android`。可用 `ANDROID_HOME` 和 `ANDROID_NDK_HOME` 指定 SDK 与 NDK。
@@ -62,4 +98,4 @@ scripts/release-android.sh
 
 按[真机集成验收清单](device-acceptance.md)验证最终安装包。将[更新日志](../CHANGELOG.md)中对应版本标记为发布日期。预发布使用 `v1.0.0-rc.1` 形式的标签，标记为 Pre-release。正式版使用 `v1.0.0` 形式的标签。
 
-发布附件仅包含验收通过的 DMG、Windows x64 ZIP 和 ARM64 APK。`-local` 文件仅供本机验收。
+发布附件仅包含验收通过的 DMG、Windows x64 安装程序与 ZIP、Linux x64 tar.gz 和 Android ARM64 APK。`-local` 文件仅供本机验收。

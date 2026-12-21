@@ -12,12 +12,36 @@
 
 > **验证范围**　目前仅在小米金沙江 5000 新版（WPB0525S，超薄磁吸 5000 27W）上得到充分验证。其他型号的兼容性有待实测。
 
-[v1.0.0 正式版](https://github.com/BeetMan/MiPB-Infochecker/releases/tag/v1.0.0) 提供 macOS 和 Android 安装包。Windows x64 和 Linux 暂需从源码构建。
+[v1.0.0 正式版](https://github.com/BeetMan/MiPB-Infochecker/releases/tag/v1.0.0) 提供 macOS、Android、Windows x64 和 Linux x64 下载。
 
 | 平台 | 文件 | 安装方式 |
 | --- | --- | --- |
 | macOS 12 及以上 | macOS-universal.dmg | 支持 Apple Silicon 和 Intel。打开后拖入「应用程序」 |
 | Android ARM64 | Android-arm64.apk | 在支持 USB Host / OTG 的手机上安装，按系统提示允许 USB 访问 |
+| Windows x64 安装版 | Windows-x64-Setup.exe | 运行中英文安装向导，默认仅为当前用户安装，可选桌面快捷方式 |
+| Windows x64 便携版 | Windows-x64.zip | 完整解压，保留 DLL 和 data 目录，运行 `mipb_infochecker.exe` |
+| Linux x86_64 | Linux-x64.tar.gz | 解压后在桌面会话中运行 `./mipb_infochecker`，保留 lib 和 data 目录 |
+
+### Windows 与 Linux 使用说明
+
+Windows 安装版和便携版任选其一。安装版可从系统「已安装的应用」中卸载。两个版本均未进行 Windows 代码签名。若系统提示缺少 VCRUNTIME 或 MSVCP，安装 [Microsoft Visual C++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
+
+Linux 包基于 Ubuntu 24.04 x86_64 构建，依赖 GTK 3 和 libudev。导出 JSON 需要桌面环境提供 XDG 文件选择器。下载后在文件所在目录执行：
+
+```bash
+tar -xzf MiPB-InfoChecker-1.0.0-Linux-x64.tar.gz
+cd MiPB-InfoChecker-1.0.0-Linux-x64
+./mipb_infochecker
+```
+
+如果 Linux 可以识别充电宝但打开设备时提示权限不足，可为 WPB0525S 设置 [hidraw 访问规则](https://github.com/libusb/hidapi/blob/master/udev/69-hid.rules)。下面的规则仅匹配 USB ID 为 `2717:5116` 的设备，适用于使用 systemd-logind 的本机桌面会话。
+
+```bash
+echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="2717", ATTRS{idProduct}=="5116", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/69-mipb-wpb0525s.rules
+sudo udevadm control --reload-rules
+```
+
+重新插拔后再连接。其他型号请先核对 USB ID。
 
 ## 连接充电宝
 
