@@ -21,7 +21,7 @@ jobs:
         include:
           - { platform: Windows, os: windows-2025 }
           - { platform: Linux, os: ubuntu-24.04 }
-          - { platform: macOS, os: macos-26 }
+          - { platform: macOS, os: macos-26-intel }
           - { platform: Android, os: ubuntu-24.04 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -187,7 +187,7 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    name: Check assets and publish tags
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -201,13 +201,25 @@ jobs:
           pattern: package-*
           merge-multiple: true
           path: dist
-      - name: Publish all five packages
+      - name: Check all five packages
         env:
-          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.version }}
         run: |
-          version=${GITHUB_REF_NAME#v}
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=${PREVIEW:-$(awk '/^version:/ {split($2,v,"+");print v[1]}' apps/flutter/pubspec.yaml)}
+          fi
           prefix="dist/MiPB-InfoChecker-$version"
           files=("$prefix"-{macOS-universal.dmg,Android-arm64.apk,Windows-x64.zip,Windows-x64-Setup.exe,Linux-x64.tar.gz})
           for file in "${files[@]}"; do test -s "$file"; done
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/release-files"
+          ls -lh "${files[@]}"
+      - name: Publish tagged release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/release-files"
           gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag \
             --title "MiPB InfoChecker $GITHUB_REF_NAME" --notes-file docs/release-notes.md --generate-notes
