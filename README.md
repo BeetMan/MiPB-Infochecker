@@ -12,7 +12,7 @@
 
 > **验证范围**　目前仅在小米金沙江 5000 新版（WPB0525S，超薄磁吸 5000 27W）上得到充分验证。其他型号的兼容性有待实测。
 
-[v1.0.0 正式版](https://github.com/BeetMan/MiPB-Infochecker/releases/tag/v1.0.0) 提供 macOS、Android、Windows x64 和 Linux x64 下载。
+[最新正式版](https://github.com/BeetMan/MiPB-Infochecker/releases/latest) 提供 macOS、Android、Windows x64 和 Linux x64 下载。
 
 | 平台 | 文件 | 安装方式 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 
 Windows 安装版和便携版任选其一。安装版可从系统「已安装的应用」中卸载。两个版本均未进行 Windows 代码签名。若系统提示缺少 VCRUNTIME 或 MSVCP，安装 [Microsoft Visual C++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
 
-Linux 包基于 Ubuntu 24.04 x86_64 构建，依赖 GTK 3 和 libudev。导出 JSON 需要桌面环境提供 XDG 文件选择器。下载后在文件所在目录执行：
+Linux 包基于 Ubuntu 24.04 x86_64 构建，依赖 GTK 3 和 libudev。导出 JSON 需要桌面环境提供 XDG 文件选择器。以 1.0.0 为例，下载后在文件所在目录执行：
 
 ```bash
 tar -xzf MiPB-InfoChecker-1.0.0-Linux-x64.tar.gz

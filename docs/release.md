@@ -1,8 +1,55 @@
 # MiPB InfoChecker 发布构建
 
-应用版本取自 [pubspec.yaml](../apps/flutter/pubspec.yaml) 的 `version`。升级时同时递增 `+` 后的构建号。Rust 协议核心独立版本化。构建命令从仓库根目录执行，输出位于 `dist/`。
+## 推送正式版标签
 
-## macOS 通用版
+在准备发布的提交上创建并推送新的 `vX.Y.Z` 标签。例如发布 1.0.1：
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+[四平台发布工作流](../.github/workflows/release.yml)检出标签指向的代码，按标签设置应用版本。无需手动修改 `pubspec.yaml`、提前创建 Release 或逐个上传文件。版本号各段使用 0–999 的十进制整数，不加前导零。普通分支推送和 `v1.0.1-rc.1` 这样的预发布标签不会触发正式发布。
+
+| 构建机 | 产物 | 构建检查 |
+| --- | --- | --- |
+| macOS | Universal DMG | 双架构、Developer ID 签名、挂载和协议库自检 |
+| Android | ARM64 APK | 正式签名、协议库、包名、启动器名称和版本 |
+| Windows x64 | ZIP、Setup.exe | 从 ZIP 启动演示，再用同一目录制作安装向导，验证安装、启动、快捷方式与卸载 |
+| Linux x86_64 | tar.gz | 协议库自检、虚拟显示器下的演示启动 |
+
+四个平台均成功后，发布任务收集五个附件，使用[发布说明](release-notes.md)及 GitHub 自动生成的变更记录创建正式版。发布前可更新说明中的型号验证范围和已知限制。构建失败时可在 Actions 中重跑失败的任务。已发布的版本需要修复时，使用更高版本的新标签。
+
+Android 的基础版本号为 `X × 1000000 + Y × 1000 + Z`，Flutter 分 ABI 打包会再加 2000。其他平台使用工作流运行编号加 1 作为构建号。Rust 协议核心独立版本化。
+
+## 试构建
+
+在 [Actions](https://github.com/BeetMan/MiPB-Infochecker/actions/workflows/release.yml) 中选择 Run workflow，或运行：
+
+```bash
+gh workflow run release.yml --ref main -f version=1.0.1
+```
+
+手动运行使用相同的签名和构建流程，省略版本号时读取源码中的应用版本。产物保留 7 天，手动运行不会创建标签或发布 Release。真机通信参见[验收清单](device-acceptance.md)。
+
+## 签名凭据
+
+在仓库 Settings → Secrets and variables → Actions 中维护以下 Repository secrets。密钥库均为 PKCS#12，Base64 使用单行编码。
+
+| Secret | 内容 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Android 发布密钥库，别名 `mipb` |
+| `ANDROID_KEYSTORE_PASSWORD` | 密钥库与私钥共用的密码 |
+| `MACOS_P12_BASE64` | Developer ID Application 证书及其私钥 |
+| `MACOS_P12_PASSWORD` | 导出证书时设置的密码 |
+
+Android 升级须使用原发布密钥。macOS 在临时钥匙串中签名，云端构建不含 Apple 公证。Windows 安装向导支持简体中文和英文，程序和安装包均未做 Windows 代码签名。
+
+## 本地构建
+
+本地脚本读取 [pubspec.yaml](../apps/flutter/pubspec.yaml)，从仓库根目录执行，输出位于 `dist/`。本地构建如需覆盖云端安装包，应使用相同的签名并保持构建号递增。
+
+### macOS 通用版
 
 安装 Xcode、Flutter 和两个 Rust 目标。开发验收使用本机临时签名。
 
@@ -21,7 +68,7 @@ scripts/release-macos.sh
 
 脚本将双架构 Rust 库嵌入应用，依次签署框架、动态库、应用和 DMG。用 Finder 打开 DMG，拖入「应用程序」。从仓库外启动，确认显示协议版本且可连接设备。
 
-## Windows x64
+### Windows x64
 
 安装 PowerShell 7、Visual Studio 的「使用 C++ 的桌面开发」工作负载、Flutter 和 x64 MSVC Rust 工具链。
 
@@ -31,43 +78,7 @@ pwsh scripts/release-windows.ps1
 
 脚本打包整个 Flutter Release 目录。在未安装开发工具的 Windows x64 电脑上解压并启动。若提示缺少 MSVCP 或 VCRUNTIME，安装 [Microsoft Visual C++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
 
-## Windows 与 Linux 云端构建
-
-在 GitHub Actions 中运行 [Windows and Linux release packages](../.github/workflows/desktop.yml)，使用 main 分支上的工作流，在 `tag` 填写已有的正式版标签。也可以通过 GitHub CLI 触发：
-
-```bash
-gh workflow run desktop.yml --ref main -f tag=v1.0.0
-```
-
-工作流检出指定标签，核对应用版本，分别在 Windows x64 和 Ubuntu 24.04 x86_64 上构建。测试会从仓库外启动应用，用演示快照打开概览和电芯页，并调用包内的 Rust 协议库检查版本与枚举接口。USB 真机通信按[验收清单](device-acceptance.md)另测。
-
-两个任务成功后，将运行编号填入下面的命令。工作流只有读取仓库的权限，发布由有写入权限的维护者执行。
-
-```bash
-run_id=替换为运行编号
-gh run download "$run_id" --pattern 'desktop-*' --dir dist --merge
-gh release upload v1.0.0 dist/MiPB-InfoChecker-1.0.0-Windows-x64.zip dist/MiPB-InfoChecker-1.0.0-Linux-x64.tar.gz
-```
-
-发布 Linux 版时保留 tar.gz，以便解压后保留可执行权限和库目录。Linux 桌面依赖和 USB 授权见 [README](../README.md#windows-与-linux-使用说明)。
-
-### Windows 安装向导
-
-将 ZIP 上传至对应 Release 后运行 [Windows installer](../.github/workflows/windows-setup.yml)。工作流直接解压已发布的便携包，用 Inno Setup 构建中英文安装向导，在临时 Windows 环境中验证安装、快捷方式、演示启动和卸载。
-
-```bash
-gh workflow run windows-setup.yml --ref main -f tag=v1.0.0
-```
-
-从本次安装向导工作流取回 EXE，追加到同一版本。
-
-```bash
-run_id=替换为安装向导运行编号
-gh run download "$run_id" --name windows-setup --dir dist
-gh release upload v1.0.0 dist/MiPB-InfoChecker-1.0.0-Windows-x64-Setup.exe
-```
-
-## Android ARM64
+### Android ARM64
 
 准备 Android SDK、Build Tools、NDK、JDK、Flutter、cargo-ndk 及 `aarch64-linux-android`。可用 `ANDROID_HOME` 和 `ANDROID_NDK_HOME` 指定 SDK 与 NDK。
 
@@ -93,9 +104,3 @@ scripts/release-android.sh
 ```
 
 脚本只构建 ARM64 APK，并检查签名和 Rust 库。Flutter 的分 ABI 构建会给 ARM64 版本号加 2000，后续更新应沿用此构建方式。测试签名与正式签名不同，不能直接覆盖安装。卸载应用会删除本地记录，请先保留所需数据。
-
-## 发布范围
-
-按[真机集成验收清单](device-acceptance.md)验证最终安装包。将[更新日志](../CHANGELOG.md)中对应版本标记为发布日期。预发布使用 `v1.0.0-rc.1` 形式的标签，标记为 Pre-release。正式版使用 `v1.0.0` 形式的标签。
-
-发布附件仅包含验收通过的 DMG、Windows x64 安装程序与 ZIP、Linux x64 tar.gz 和 Android ARM64 APK。`-local` 文件仅供本机验收。
