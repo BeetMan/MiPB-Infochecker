@@ -14,7 +14,7 @@ void main() {
     await tester.pumpWidget(const MipbApp());
     await tester.pump();
 
-    expect(find.text('小米充电宝详情工具'), findsOneWidget);
+    expect(find.text('MiPB InfoChecker'), findsOneWidget);
     expect(find.text('概览'), findsWidgets);
     expect(find.text('电芯'), findsWidgets);
     expect(find.text('调试台'), findsWidgets);

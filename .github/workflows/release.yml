@@ -1,0 +1,213 @@
+name: Build and release MiPB InfoChecker
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 试构建版本号（例如 1.0.1），留空使用 pubspec 版本。手动运行不会发布。
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: Windows, os: windows-2025 }
+          - { platform: Linux, os: ubuntu-24.04 }
+          - { platform: macOS, os: macos-26 }
+          - { platform: Android, os: ubuntu-24.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set package version from the tag
+        shell: bash
+        env:
+          PREVIEW: ${{ inputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          python3 - <<'PYTHON'
+          import os, re
+          from pathlib import Path
+          path = Path("apps/flutter/pubspec.yaml")
+          manifest = path.read_text(encoding="utf-8")
+          version = os.environ["PREVIEW"] or re.search(r"^version: ([^+]+)", manifest, re.M)[1]
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              version = os.environ["GITHUB_REF_NAME"][1:]
+          if not re.fullmatch(r"(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})", version):
+              raise SystemExit("Expected X.Y.Z with components 0-999")
+          major, minor, patch = map(int, version.split("."))
+          build = int(os.environ["GITHUB_RUN_NUMBER"]) + 1
+          if os.environ["PLATFORM"] == "Android":
+              build = major * 1000000 + minor * 1000 + patch
+          path.write_text(re.sub(r"^version: .*", f"version: {version}+{build}", manifest, flags=re.M), encoding="utf-8")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print(f"VERSION={version}", file=env)
+          PYTHON
+
+      - name: Install Linux build and display dependencies
+        if: matrix.platform == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libudev-dev libstdc++-14-dev xvfb xauth
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+
+      - name: Resolve locked dependencies
+        working-directory: apps/flutter
+        run: flutter pub get --enforce-lockfile
+
+      - name: Install Android toolchain
+        if: matrix.platform == 'Android'
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          flutter config --jdk-dir "$JAVA_HOME_21_X64"
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Sign Android ARM64 APK and check launcher name
+        if: matrix.platform == 'Android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: scripts/ci-sign-android.sh
+
+      - name: Install universal Rust targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Sign and verify Developer ID DMG
+        if: runner.os == 'macOS'
+        env:
+          MACOS_P12_BASE64: ${{ secrets.MACOS_P12_BASE64 }}
+          MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
+        run: scripts/ci-sign-macos.sh
+
+      - name: Build and run Windows ZIP outside the checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/release-windows.ps1
+          $dir = Join-Path $env:RUNNER_TEMP 'MiPB'
+          Expand-Archive "dist/MiPB-InfoChecker-$env:VERSION-Windows-x64.zip" $dir
+          $env:MIPB_LIB_DIR = $dir
+          Push-Location apps/flutter
+          dart run tool/selfcheck.dart
+          if ($LASTEXITCODE) { throw 'FFI selfcheck failed' }
+          Pop-Location
+          Remove-Item Env:MIPB_LIB_DIR
+          $env:MIPB_DEMO_FIXTURE = (Resolve-Path apps/flutter/test/fixtures/readall.json).Path
+          $env:MIPB_SELFTEST_OUT = Join-Path $dir 'demo.png'
+          $app = Start-Process "$dir/mipb_infochecker.exe" -WorkingDirectory $dir -PassThru
+          if (!$app.WaitForExit(90000)) { $app.Kill(); throw 'Startup timed out' }
+          if ($app.ExitCode -ne 0 -or !(Test-Path "$dir/demo-cells.png")) { throw 'GUI selftest failed' }
+
+      - name: Compile bilingual installer from the tested ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:VERSION
+          $bundle = Join-Path $env:RUNNER_TEMP 'MiPB'
+          Remove-Item "$bundle/demo*.png"
+          $compiler = "$env:RUNNER_TEMP\Inno"
+          $isl = "$env:RUNNER_TEMP\ChineseSimplified.isl"
+          gh release download is-6_7_4 --repo jrsoftware/issrc --pattern innosetup-6.7.4.exe
+          if ($LASTEXITCODE) { throw 'Inno Setup download failed' }
+          Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl' -OutFile $isl
+          $proc = Start-Process .\innosetup-6.7.4.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$compiler`"" -Wait -PassThru
+          if ($proc.ExitCode) { throw "Inno Setup install: $($proc.ExitCode)" }
+          & "$compiler\ISCC.exe" "/DAppVersion=$version" "/DBundle=$bundle" "/DChineseFile=$isl" scripts/windows-setup.iss
+
+      - name: Install, start the demo, and uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist/*-Setup.exe).FullName
+          $dir = "$env:LOCALAPPDATA\Programs\MiPB InfoChecker"
+          $flags = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          $install = Start-Process $setup -ArgumentList "$flags /LANG=chinesesimplified /TASKS=desktopicon" -Wait -PassThru
+          if ($install.ExitCode) { throw "Install: $($install.ExitCode)" }
+          $links = @('Programs','DesktopDirectory') | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'MiPB InfoChecker.lnk' }
+          foreach ($link in $links) { if (!(Test-Path $link)) { throw "Missing $link" } }
+          $env:MIPB_DEMO_FIXTURE = (Resolve-Path apps/flutter/test/fixtures/readall.json).Path
+          $env:MIPB_SELFTEST_OUT = "$env:RUNNER_TEMP\demo.png"
+          $app = Start-Process "$dir\mipb_infochecker.exe" -WorkingDirectory $dir -PassThru
+          if (!$app.WaitForExit(90000)) { $app.Kill(); throw 'Startup timed out' }
+          if ($app.ExitCode -or !(Test-Path "$env:RUNNER_TEMP\demo-cells.png")) { throw 'GUI selftest failed' }
+          $remove = Start-Process "$dir\unins000.exe" -ArgumentList $flags -Wait -PassThru
+          if ($remove.ExitCode) { throw "Uninstall: $($remove.ExitCode)" }
+          foreach ($file in $links + @("$dir\mipb_infochecker.exe", "$dir\mipb_ffi.dll")) {
+            if (Test-Path $file) { throw "Not removed: $file" }
+          }
+
+      - name: Build and run Linux bundle outside the checkout
+        if: matrix.platform == 'Linux'
+        run: |
+          cargo build --locked --release -p mipb-ffi
+          (cd apps/flutter && flutter build linux --release --no-pub)
+          name="MiPB-InfoChecker-$VERSION-Linux-x64"
+          mkdir -p dist
+          mv apps/flutter/build/linux/x64/release/bundle "$RUNNER_TEMP/$name"
+          tar -czf "dist/$name.tar.gz" -C "$RUNNER_TEMP" "$name"
+          export MIPB_DEMO_FIXTURE="$PWD/apps/flutter/test/fixtures/readall.json"
+          export MIPB_SELFTEST_OUT="$RUNNER_TEMP/demo.png"
+          test -s "$RUNNER_TEMP/$name/lib/libmipb_ffi.so"
+          (cd apps/flutter && MIPB_LIB_DIR="$RUNNER_TEMP/$name/lib" dart run tool/selfcheck.dart)
+          cd "$RUNNER_TEMP/$name"
+          timeout 90s xvfb-run -a ./mipb_infochecker
+          test -s "$RUNNER_TEMP/demo-cells.png"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.platform }}
+          path: |
+            dist/*.dmg
+            dist/*.apk
+            dist/*.exe
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Publish all five packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          prefix="dist/MiPB-InfoChecker-$version"
+          files=("$prefix"-{macOS-universal.dmg,Android-arm64.apk,Windows-x64.zip,Windows-x64-Setup.exe,Linux-x64.tar.gz})
+          for file in "${files[@]}"; do test -s "$file"; done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag \
+            --title "MiPB InfoChecker $GITHUB_REF_NAME" --notes-file docs/release-notes.md --generate-notes

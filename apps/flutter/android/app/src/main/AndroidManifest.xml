@@ -3,7 +3,7 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
-        android:label="小米充电宝详情工具"
+        android:label="MiPB InfoChecker"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

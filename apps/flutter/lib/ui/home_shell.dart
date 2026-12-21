@@ -258,7 +258,7 @@ class _HomeShellState extends State<HomeShell> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('小米充电宝详情工具'),
+                        const Text('MiPB InfoChecker'),
                         Text(
                           _subtitle(connected, demo),
                           maxLines: 1,
@@ -269,7 +269,10 @@ class _HomeShellState extends State<HomeShell> {
                         ),
                       ],
                     )
-                  : const Text('小米充电宝详情工具'),
+                  : const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('MiPB InfoChecker'),
+                    ),
               actions: [
                 IconButton(
                   tooltip: '刷新全部信息',
