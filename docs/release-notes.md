@@ -20,6 +20,8 @@
 
 已充分实测 **小米金沙江充电宝 超薄磁吸 5000 27W（WPB0525S）**。用数据线接 C1 口，快速连按充电宝按键 8 次，再在应用中连接。其他型号请先查询「支持型号」中的指定接口，兼容性仍待实测。
 
-Windows 版未做代码签名。macOS 版已使用 Developer ID 签名并通过 Apple 公证，DMG 内附公证票据。Android 卸载会清除本地记录，更新时建议直接覆盖安装同签名版本。
+Android 版的包名和发布签名已在 Google Play 管理中心完成[站外分发注册](https://support.google.com/googleplay/android-developer/answer/16761053?hl=zh-Hans)。从 GitHub 安装 APK 时仍可能看到来源授权或扫描提示。更新时建议直接覆盖安装同签名版本，卸载会清除本地记录。
+
+macOS 版已使用 Developer ID 签名并通过 Apple 公证，DMG 内附公证票据。Windows 版未做代码签名。
 
 反馈问题时请使用「更多 → 导出脱敏 JSON（反馈用）」，并遮盖截图里的序列号和电芯编码。

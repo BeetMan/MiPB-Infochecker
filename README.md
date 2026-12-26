@@ -28,7 +28,9 @@ MiPB 是独立开发的非官方工具。电脑或 Android 手机可以通过 US
 | macOS 12+ · Apple Silicon / Intel | [通用 DMG](https://github.com/BeetMan/MiPB-Infochecker/releases/download/v1.1.0/MiPB-InfoChecker-1.1.0-macOS-universal.dmg) | 打开磁盘映像，将应用拖入「应用程序」 |
 | Linux x86_64 | [tar.gz](https://github.com/BeetMan/MiPB-Infochecker/releases/download/v1.1.0/MiPB-InfoChecker-1.1.0-Linux-x64.tar.gz) | 解压后在目录中运行 `./mipb_infochecker`，保留 `lib` 和 `data` |
 
-Android 版使用发布密钥签名。Windows 版未签名。macOS 版已使用 Developer ID 签名并通过 Apple 公证，DMG 内附公证票据。
+Android 版的包名和发布签名已在 Google Play 管理中心完成[站外分发注册](https://support.google.com/googleplay/android-developer/answer/16761053?hl=zh-Hans)。APK 通过 GitHub 分发，安装时系统仍可能要求确认安装来源或提示进行 [Play Protect 扫描](https://developers.google.com/android/play-protect/warning-dev-guidance)。
+
+macOS 版已使用 Developer ID 签名并通过 Apple 公证，DMG 内附公证票据。Windows 版未签名。
 
 ### Windows 与 Linux 使用说明
 
