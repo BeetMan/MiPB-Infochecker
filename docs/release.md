@@ -45,7 +45,26 @@ gh workflow run release.yml --ref main -f version=1.1.0
 | `MACOS_P12_BASE64` | Developer ID Application 证书及其私钥 |
 | `MACOS_P12_PASSWORD` | 导出证书时设置的密码 |
 
-Android 升级须使用原发布密钥。macOS 在临时钥匙串中签名，云端构建不含 Apple 公证。Windows 安装向导支持简体中文和英文，程序和安装包均未做 Windows 代码签名。
+Android 升级须使用原发布密钥。macOS 在临时钥匙串中签名，云端构建后再[单独公证 DMG](#公证云端签名的-dmg)。Windows 安装向导支持简体中文和英文，程序和安装包均未做 Windows 代码签名。
+
+### 公证云端签名的 DMG
+
+在 Mac 上用 `xcrun notarytool store-credentials MiPB` 按提示把公证凭据保存到本机钥匙串。下载该版本已签名的 DMG，直接提交原文件。以 1.1.0 为例，在下载目录运行：
+
+```bash
+dmg=MiPB-InfoChecker-1.1.0-macOS-universal.dmg
+xcrun notarytool submit "$dmg" --keychain-profile MiPB --wait
+```
+
+Apple 返回 `Accepted` 后，把公证票据装订到 DMG，并检查 Gatekeeper 的判定。
+
+```bash
+xcrun stapler staple "$dmg"
+xcrun stapler validate "$dmg"
+spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+```
+
+确认显示 `accepted` 和 `Notarized Developer ID` 后，用装订后的 DMG 更新同名 Release 附件。重新下载并验证票据，再更新发布说明。参见 [Apple 公证工作流](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
 
 ## 本地构建
 
