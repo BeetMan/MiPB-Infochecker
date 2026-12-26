@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../services/mipb_controller.dart';
 import 'connect_hint.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 class _Preset {
@@ -25,35 +26,39 @@ const List<_Preset> _presets = [
   _Preset('断开数据传输模式', 0x05, '', waitResponse: false),
 ];
 
+/// 草稿跟随当前窗口，切换到另一种布局时仍可继续编辑。
+class ConsoleDraft {
+  String command = '0x01';
+  String payload = '';
+  String raw = '';
+
+  bool get hasEdits => command != '0x01' || payload.isNotEmpty || raw.isNotEmpty;
+}
+
 /// 调试台：预设命令、自定义命令、原始帧、收发报文
 class ConsoleTab extends StatefulWidget {
-  const ConsoleTab({super.key, required this.controller});
+  const ConsoleTab({super.key, required this.controller, required this.draft, this.logController});
 
   final MipbController controller;
+  final ConsoleDraft draft;
+  final ScrollController? logController;
 
   @override
   State<ConsoleTab> createState() => _ConsoleTabState();
 }
 
-class _ConsoleTabState extends State<ConsoleTab> {
-  final TextEditingController _cmdController = TextEditingController(text: '0x01');
-  final TextEditingController _payloadController = TextEditingController();
-  final TextEditingController _rawController = TextEditingController();
+class _ConsoleTabState extends State<ConsoleTab> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   String? _result;
   bool _sending = false;
 
   MipbController get controller => widget.controller;
-
-  @override
-  void dispose() {
-    _cmdController.dispose();
-    _payloadController.dispose();
-    _rawController.dispose();
-    super.dispose();
-  }
+  ConsoleDraft get draft => widget.draft;
 
   int? _parseCmd() {
-    final text = _cmdController.text.trim();
+    final text = draft.command.trim();
     final value = text.startsWith('0x') || text.startsWith('0X')
         ? int.tryParse(text.substring(2), radix: 16)
         : int.tryParse(text, radix: 16) ?? int.tryParse(text);
@@ -99,53 +104,57 @@ class _ConsoleTabState extends State<ConsoleTab> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final connected = controller.state == LinkState.connected;
     if (!connected) {
-      return Column(
-        children: [
-          Expanded(child: ConnectHint(controller: controller, compact: true)),
-          _EventList(controller: controller, maxHeight: 220),
-        ],
+      return ConnectHint(
+        controller: controller,
+        logSliver: _EventList(controller: controller),
       );
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
         // 桌面/平板：左命令区、右报文日志，各自独立滚动；手机：单列
-        final wide = constraints.maxWidth >= 900;
-        final commands = <Widget>[
-          _presetCard(),
-          _resultCard(),
-          _customCard(wide),
-        ];
+        final wide =
+            constraints.maxWidth >= 900 &&
+            constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(14) * 50;
+        final commands = <Widget>[_presetCard(), _resultCard(), _customCard(wide)];
         if (!wide) {
           return CenteredContent(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                ...commands,
-                _EventList(controller: controller),
-                const SizedBox(height: 96),
+            child: CustomScrollView(
+              key: const PageStorageKey('console'),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                pageSlivers(context, [
+                  SliverList.list(children: commands),
+                  _EventList(controller: controller),
+                ]),
               ],
             ),
           );
         }
         return CenteredContent(
-          maxWidth: 1400,
+          maxWidth: 1112,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: pageInsets(context).copyWith(right: 0),
                   child: Column(children: commands),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: panelGap),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: _EventList(controller: controller),
+                child: CustomScrollView(
+                  controller: widget.logController,
+                  slivers: [
+                    SliverPadding(
+                      padding: pageInsets(context).copyWith(left: 0),
+                      sliver: _EventList(controller: controller),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -156,46 +165,56 @@ class _ConsoleTabState extends State<ConsoleTab> {
   }
 
   Widget _presetCard() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return SectionCard(
-            title: '预设命令',
-            icon: Icons.bolt,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final preset in _presets)
-                    // 手机上用紧凑 chip，8 个预设命令不占满首屏
-                    isWide(context)
-                        ? FilledButton.tonal(
-                            onPressed: _sending || controller.demoMode
-                                ? null
-                                : () => _run(() => preset.waitResponse
-                                    ? controller.request(preset.cmd, preset.payloadHex)
-                                    : controller.sendCommand(preset.cmd, preset.payloadHex)),
-                            child: Text(preset.label),
-                          )
-                        : ActionChip(
-                            onPressed: _sending || controller.demoMode
-                                ? null
-                                : () => _run(() => preset.waitResponse
-                                    ? controller.request(preset.cmd, preset.payloadHex)
-                                    : controller.sendCommand(preset.cmd, preset.payloadHex)),
-                            label: Text(preset.label),
-                          ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                controller.demoMode
-                    ? '演示模式已禁用真实设备命令，仍可查看当前快照。'
-                    : '「心跳」「断开」只发送不等待响应；其余命令会等待对应响应帧并显示结果。',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      title: '预设命令',
+      icon: Icons.bolt_rounded,
+      children: [
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final unit = MediaQuery.textScalerOf(context).scale(13) * 9 + 12;
+            final count = bounds.maxWidth >= 2 * unit + 8 ? 2 : 1;
+            final width = (bounds.maxWidth - (count - 1) * 8) / count;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final preset in _presets)
+                  SizedBox(
+                    width: width,
+                    child: FilledButton.tonal(
+                      onPressed: _disabled
+                          ? null
+                          : () => _run(
+                              () => preset.waitResponse
+                                  ? controller.request(preset.cmd, preset.payloadHex)
+                                  : controller.sendCommand(preset.cmd, preset.payloadHex),
+                            ),
+                      style: FilledButton.styleFrom(
+                        textStyle: theme.textTheme.labelMedium,
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                        disabledForegroundColor: scheme.onSurfaceVariant,
+                        disabledBackgroundColor: scheme.surfaceContainerHighest,
+                        foregroundColor: preset.cmd == 0x05 ? scheme.error : scheme.onSurface,
+                        backgroundColor: preset.cmd == 0x05
+                            ? scheme.errorContainer
+                            : scheme.surfaceContainerHighest,
+                      ),
+                      child: Text(preset.label, textAlign: TextAlign.center),
                     ),
-              ),
-            ],
-          );
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        Text(
+          controller.demoMode ? '演示模式下只能查看快照，无法向设备发送命令。' : '心跳和断开命令仅发送，其余命令会等待响应并显示结果。',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
   }
 
   /// 命令结果单独成卡：手机上自定义命令折叠时也要能立刻看到结果
@@ -218,243 +237,150 @@ class _ConsoleTabState extends State<ConsoleTab> {
     );
   }
 
+  bool get _disabled => _sending || controller.demoMode;
+
+  void _submit(Future<Map<String, dynamic>> Function(int, String) action) {
+    final cmd = _parseCmd();
+    if (cmd == null) {
+      setState(() => _result = '命令字节格式错误（示例：0x01）');
+      return;
+    }
+    _run(() => action(cmd, draft.payload.trim()));
+  }
+
   Widget _customCard(bool wide) {
-    return wide ? SectionCard(
-            title: '自定义命令',
-            icon: Icons.terminal,
+    final cmd = TextFormField(
+      initialValue: draft.command,
+      onChanged: (value) => draft.command = value,
+      decoration: const InputDecoration(labelText: '命令字节', helperText: '如 0x01'),
+    );
+    final payload = TextFormField(
+      initialValue: draft.payload,
+      onChanged: (value) => draft.payload = value,
+      decoration: const InputDecoration(
+        labelText: '十六进制载荷',
+        helperText: '如 01FF，可留空',
+        helperMaxLines: 2,
+      ),
+    );
+    final fields = [
+      const SizedBox(height: 6),
+      LayoutBuilder(
+        builder: (context, bounds) {
+          final fontSize = MediaQuery.textScalerOf(context).scale(14);
+          if (bounds.maxWidth < fontSize * 19) {
+            return Column(children: [cmd, const SizedBox(height: 12), payload]);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 110,
-                    child: TextField(
-                      controller: _cmdController,
-                      decoration: const InputDecoration(
-                        labelText: '命令字节',
-                        helperText: '如 0x01',
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _payloadController,
-                      decoration: const InputDecoration(
-                        labelText: '载荷（十六进制）',
-                        helperText: '如 01FF，可留空',
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () {
-                            final cmd = _parseCmd();
-                            if (cmd == null) {
-                              setState(() => _result = '命令字节格式错误（示例：0x01）');
-                              return;
-                            }
-                            _run(() => controller.request(cmd, _payloadController.text.trim()));
-                          },
-                    child: const Text('发送并等待响应'),
-                  ),
-                  OutlinedButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () {
-                            final cmd = _parseCmd();
-                            if (cmd == null) {
-                              setState(() => _result = '命令字节格式错误（示例：0x01）');
-                              return;
-                            }
-                            _run(() => controller.sendCommand(cmd, _payloadController.text.trim()));
-                          },
-                    child: const Text('仅发送'),
-                  ),
-                  TextButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () {
-                            final cmd = _parseCmd();
-                            if (cmd == null) {
-                              setState(() => _result = '命令字节格式错误（示例：0x01）');
-                              return;
-                            }
-                            _run(() => controller.buildFrame(cmd, _payloadController.text.trim()));
-                          },
-                    child: const Text('预览帧'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _rawController,
-                      decoration: const InputDecoration(
-                        labelText: '完整原始帧（十六进制，含 CRC）',
-                        helperText: '如 A5 0A 01 01 24',
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () => _run(() => controller.sendRaw(_rawController.text.trim())),
-                    child: const Text('发送原始帧'),
-                  ),
-                ],
-              ),
-
+              SizedBox(width: fontSize * 7.5, child: cmd),
+              const SizedBox(width: 10),
+              Expanded(child: payload),
             ],
-          ) : CollapsibleCard(
+          );
+        },
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton(
+            onPressed: _disabled ? null : () => _submit(controller.request),
+            child: const Text('发送并等待响应'),
+          ),
+          OutlinedButton(
+            onPressed: _disabled ? null : () => _submit(controller.sendCommand),
+            child: const Text('仅发送'),
+          ),
+          TextButton(
+            onPressed: _disabled ? null : () => _submit(controller.buildFrame),
+            child: const Text('预览帧'),
+          ),
+        ],
+      ),
+      const Divider(height: 32),
+      TextFormField(
+        initialValue: draft.raw,
+        onChanged: (value) => draft.raw = value,
+        decoration: const InputDecoration(
+          labelText: '完整原始帧',
+          helperText: '十六进制，含 CRC，如 A5 0A 01 01 24',
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: _disabled ? null : () => _run(() => controller.sendRaw(draft.raw.trim())),
+        child: const Text('发送原始帧'),
+      ),
+    ];
+    return wide
+        ? SectionCard(title: '自定义命令', icon: Icons.terminal_rounded, children: fields)
+        : CollapsibleCard(
             title: '自定义命令',
-            icon: Icons.terminal,
-            summary: '命令字节 / 载荷 / 完整原始帧，默认收起',
-            children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 110,
-                    child: TextField(
-                      controller: _cmdController,
-                      decoration: const InputDecoration(
-                        labelText: '命令字节',
-                        helperText: '如 0x01',
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _payloadController,
-                      decoration: const InputDecoration(
-                        labelText: '载荷（十六进制）',
-                        helperText: '如 01FF，可留空',
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () {
-                            final cmd = _parseCmd();
-                            if (cmd == null) {
-                              setState(() => _result = '命令字节格式错误（示例：0x01）');
-                              return;
-                            }
-                            _run(() => controller.request(cmd, _payloadController.text.trim()));
-                          },
-                    child: const Text('发送并等待响应'),
-                  ),
-                  OutlinedButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () {
-                            final cmd = _parseCmd();
-                            if (cmd == null) {
-                              setState(() => _result = '命令字节格式错误（示例：0x01）');
-                              return;
-                            }
-                            _run(() => controller.sendCommand(cmd, _payloadController.text.trim()));
-                          },
-                    child: const Text('仅发送'),
-                  ),
-                  TextButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () {
-                            final cmd = _parseCmd();
-                            if (cmd == null) {
-                              setState(() => _result = '命令字节格式错误（示例：0x01）');
-                              return;
-                            }
-                            _run(() => controller.buildFrame(cmd, _payloadController.text.trim()));
-                          },
-                    child: const Text('预览帧'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _rawController,
-                      decoration: const InputDecoration(
-                        labelText: '完整原始帧（十六进制，含 CRC）',
-                        helperText: '如 A5 0A 01 01 24',
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed: _sending || controller.demoMode
-                        ? null
-                        : () => _run(() => controller.sendRaw(_rawController.text.trim())),
-                    child: const Text('发送原始帧'),
-                  ),
-                ],
-              ),
-
-            ],
+            icon: Icons.terminal_rounded,
+            initiallyExpanded: draft.hasEdits,
+            summary: '命令字节、载荷和完整原始帧',
+            children: fields,
           );
   }
 }
 
 class _EventList extends StatelessWidget {
-  const _EventList({required this.controller, this.maxHeight});
+  const _EventList({required this.controller});
 
   final MipbController controller;
-  final double? maxHeight;
 
   @override
-  Widget build(BuildContext context) {
-    final events = controller.events.reversed.take(120).toList();
-    final content = SectionCard(
-      title: '收发报文（${controller.events.length}）',
-      icon: Icons.swap_vert,
-      trailing: TextButton.icon(
-        onPressed: controller.events.isEmpty ? null : controller.clearEvents,
-        icon: const Icon(Icons.clear_all, size: 18),
-        label: const Text('清空'),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller.events,
+    builder: (context, events, _) => SliverPanel(
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(panelInset, panelInset, panelInset, 12),
+        child: SectionHeading(
+          '收发报文（${events.length}）',
+          icon: Icons.swap_vert,
+          trailing: IconButton(
+            tooltip: '清空报文',
+            onPressed: events.isEmpty ? null : controller.clearEvents,
+            icon: const Icon(Icons.clear_all_rounded, size: 22),
+          ),
+        ),
       ),
-      children: [
-        if (events.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('暂无报文，发送命令或刷新后这里会显示原始帧'),
-          )
-        else
-          for (final event in events) _EventRow(event: event),
-      ],
-    );
+      body: events.isEmpty
+          ? SliverToBoxAdapter(child: _empty(context))
+          : SliverList.builder(
+              itemCount: events.length.clamp(0, 120),
+              itemBuilder: (context, index) => _EventRow(event: events[events.length - 1 - index]),
+            ),
+    ),
+  );
 
-    if (maxHeight == null) return content;
-    return SizedBox(height: maxHeight, child: SingleChildScrollView(child: content));
-  }
+  Widget _empty(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      child: Column(
+        children: [
+          Icon(
+            Icons.swap_vert_circle_outlined,
+            size: 42,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 10),
+          Text('暂无报文', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            controller.demoMode ? '演示快照不包含收发日志' : '发送命令或刷新后，这里会显示原始帧',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _EventRow extends StatelessWidget {
@@ -482,7 +408,9 @@ class _EventRow extends StatelessWidget {
               child: SelectableText(
                 event.message ?? '',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: isDisconnect ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+                  color: isDisconnect
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -498,37 +426,55 @@ class _EventRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(4),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        isTx ? 'TX' : 'RX',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (event.cmd != null)
+                      Text(
+                        event.cmd!,
+                        style: monoStyle(context, color: theme.colorScheme.onSurface),
+                      ),
+                    if (event.crcOk == false)
+                      Text(
+                        'CRC 错误',
+                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.error),
+                      ),
+                  ],
                 ),
-                child: Text(
-                  isTx ? 'TX' : 'RX',
+                Text(
+                  _time(event.at),
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              if (event.cmd != null)
-                Text(event.cmd!, style: monoStyle(context, color: theme.colorScheme.onSurface)),
-              const SizedBox(width: 8),
-              if (event.crcOk == false)
-                Text('CRC 错误', style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.error,
-                )),
-              const Spacer(),
-              Text(_time(event.at), style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              )),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           SelectableText(event.hex ?? '', style: monoStyle(context)),
           if (event.ascii != null && event.ascii!.trim().isNotEmpty)
             SelectableText(

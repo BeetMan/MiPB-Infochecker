@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../services/mipb_controller.dart';
 import 'connect_hint.dart';
+import 'records_tab.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 /// 分电芯信息 + 电芯编码解析
@@ -17,21 +19,21 @@ class CellsTab extends StatelessWidget {
     if (snapshot == null) return ConnectHint(controller: controller);
 
     final cells = snapshot.cells;
-    final wide = isWide(context);
     return CenteredContent(
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        key: const PageStorageKey('cells'),
+        padding: pageInsets(context),
         children: [
           SectionCard(
-            title: '分电芯状态（${cells.cells.length} 颗）',
-            icon: Icons.grid_view,
+            title: '分电芯状态',
+            icon: Icons.battery_5_bar_rounded,
             trailing: Text(
-              cells.status.description,
+              '${cells.cells.length} 颗 · 读取${cells.status.description}',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: cells.status.ok
-                        ? Theme.of(context).colorScheme.onSurfaceVariant
-                        : Theme.of(context).colorScheme.error,
-                  ),
+                color: cells.status.ok
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : Theme.of(context).colorScheme.error,
+              ),
             ),
             children: [
               if (cells.cells.isEmpty)
@@ -39,68 +41,125 @@ class CellsTab extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Text('设备未返回分电芯数据'),
                 )
-              else if (wide)
-                DataTable(
-                  columnSpacing: 24,
-                  columns: const [
-                    DataColumn(label: Text('序号')),
-                    DataColumn(label: Text('温度'), numeric: true),
-                    DataColumn(label: Text('电压'), numeric: true),
-                    DataColumn(label: Text('电流'), numeric: true),
-                  ],
-                  rows: [
-                    for (final cell in cells.cells)
-                      DataRow(cells: [
-                        DataCell(Text('${cell.index}')),
-                        DataCell(Text('${cell.temperature} °C')),
-                        DataCell(Text('${cell.voltageVolt.toStringAsFixed(3)} V')),
-                        DataCell(Text('${cell.currentAmp.toStringAsFixed(3)} A')),
-                      ]),
-                  ],
-                )
               else
-                // 手机：每颗电芯一张小卡，三项指标一行看完
-                for (final cell in cells.cells)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
+                LayoutBuilder(
+                  builder: (context, bounds) {
+                    final font = MediaQuery.textScalerOf(context).scale(14);
+                    if (isWide(context) && bounds.maxWidth >= font * 26) {
+                      return DataTable(
+                        columnSpacing: 14,
+                        columns: const [
+                          DataColumn(columnWidth: FlexColumnWidth(.52), label: Text('序号')),
+                          DataColumn(
+                            columnWidth: FlexColumnWidth(),
+                            label: Text('温度'),
+                            numeric: true,
+                          ),
+                          DataColumn(
+                            columnWidth: FlexColumnWidth(),
+                            label: Text('电压'),
+                            numeric: true,
+                          ),
+                          DataColumn(
+                            columnWidth: FlexColumnWidth(),
+                            label: Text('电流'),
+                            numeric: true,
+                          ),
+                        ],
+                        rows: [
+                          for (final cell in cells.cells)
+                            DataRow(
+                              cells: [
+                                DataCell(Text('${cell.index}')),
+                                DataCell(Text('${cell.temperature} °C')),
+                                DataCell(Text('${cell.voltageVolt.toStringAsFixed(3)} V')),
+                                DataCell(Text('${cell.currentAmp.toStringAsFixed(3)} A')),
+                              ],
+                            ),
+                        ],
+                      );
+                    }
+                    final stacked = bounds.maxWidth < font * 20;
+                    return Column(
                       children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${cell.index}',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSecondaryContainer,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: InfoGrid(
-                            columns: 3,
-                            items: [
-                              InfoItem('温度', '${cell.temperature} °C'),
-                              InfoItem('电压', '${cell.voltageVolt.toStringAsFixed(3)} V'),
-                              InfoItem('电流', '${cell.currentAmp.toStringAsFixed(3)} A'),
-                            ],
-                          ),
-                        ),
+                        for (final (i, cell) in cells.cells.indexed) ...[
+                          if (i != 0) const Divider(height: 24),
+                          _CellMetrics(cell: cell, stacked: stacked),
+                        ],
                       ],
-                    ),
-                  ),
+                    );
+                  },
+                ),
             ],
           ),
           for (final cellId in snapshot.cellIds) _CellIdCard(cellId: cellId),
-          const SizedBox(height: 96),
         ],
       ),
+    );
+  }
+}
+
+class _CellMetrics extends StatelessWidget {
+  const _CellMetrics({required this.cell, required this.stacked});
+
+  final CellEntry cell;
+  final bool stacked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final readings = [
+      ('温度', '${cell.temperature}', '°C'),
+      ('电压', cell.voltageVolt.toStringAsFixed(3), 'V'),
+      ('电流', cell.currentAmp.toStringAsFixed(3), 'A'),
+    ];
+    final indexStyle = theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary);
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('电芯 ${cell.index}', style: indexStyle),
+          for (final (label, value, unit) in readings)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text('$value $unit', style: theme.textTheme.titleMedium),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Container(
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+          padding: const EdgeInsets.all(4),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text('${cell.index}', style: indexStyle),
+        ),
+        const SizedBox(width: 8),
+        for (final (label, value, unit) in readings)
+          MetricTile(label: label, value: value, unit: unit),
+      ],
     );
   }
 }
@@ -142,41 +201,84 @@ class _CellIdCard extends StatelessWidget {
       ],
     ];
 
-    return Column(
-      children: [
-        SectionCard(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final raw = cellId.batteryId;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final split = canSplitPanels(context, bounds.maxWidth) && details.isNotEmpty;
+        final main = SectionCard(
           title: '电芯 ${cellId.cellIndex} 编码',
-          icon: Icons.qr_code_2,
+          icon: Icons.qr_code_rounded,
           trailing: Text(
             cellId.status.description,
-            style: Theme.of(context).textTheme.labelSmall,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cellId.status.ok ? scheme.onSurfaceVariant : scheme.error,
+            ),
           ),
           children: [
-            KeyValueRow(label: '原始编码', value: cellId.batteryId.isEmpty ? '--' : cellId.batteryId),
+            Material(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: raw.isEmpty ? null : () => copyText(context, '原始编码', raw),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('原始编码', style: theme.textTheme.bodySmall),
+                            const SizedBox(height: 4),
+                            Text(
+                              raw.isEmpty ? '--' : raw,
+                              style: theme.textTheme.titleSmall?.copyWith(letterSpacing: .45),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (raw.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Icon(Icons.copy_rounded, size: 17, color: scheme.onSurfaceVariant),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             if (parsed == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('编码长度不足或无法解析'),
-              )
-            else if (wide) ...[
-              const Divider(height: 20),
-              for (final item in [...core, ...details])
-                KeyValueRow(label: item.label, value: item.value),
-            ] else ...[
-              const Divider(height: 20),
-              InfoGrid(items: core),
-            ],
+              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('编码长度不足或无法解析'))
+            else
+              for (final item in core) KeyValueRow(label: item.label, value: item.value),
           ],
-        ),
-        // 手机上把「英文名 / 项目 / 供应商 / 校验位」这类低频字段收起来
-        if (!wide && details.isNotEmpty)
-          CollapsibleCard(
-            title: '编码详情',
-            icon: Icons.more_horiz,
-            summary: '${details.length} 项 · ${parsed!.miCodeInfo.supplier} · ${parsed.fixed.assemblyFactoryEn}',
-            children: [InfoGrid(items: details)],
-          ),
-      ],
+        );
+        if (parsed == null) return main;
+        final fields = [
+          for (final item in details) KeyValueRow(label: item.label, value: item.value),
+        ];
+        final secondary = wide
+            ? SectionCard(title: '编码详情', icon: Icons.list_alt_rounded, children: fields)
+            : CollapsibleCard(
+                title: '编码详情',
+                icon: Icons.list_alt_rounded,
+                summary:
+                    '${details.length} 项 · ${parsed.miCodeInfo.supplier} · ${parsed.fixed.assemblyFactoryEn}',
+                children: fields,
+              );
+        if (!split) return Column(children: [main, secondary]);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: main),
+            const SizedBox(width: panelGap),
+            Expanded(child: secondary),
+          ],
+        );
+      },
     );
   }
 }

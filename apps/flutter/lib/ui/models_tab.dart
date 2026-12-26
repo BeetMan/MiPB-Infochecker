@@ -1,17 +1,34 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../models/models.dart';
 import '../services/mipb_controller.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
-/// 官网支持型号列表（离线数据，来自 assets/data/models.json）
-class ModelsTab extends StatelessWidget {
+/// 支持型号来自应用内的 models.json，可按机身型号或名称查找连接接口。
+class ModelsTab extends StatefulWidget {
   const ModelsTab({super.key, required this.controller});
 
   final MipbController controller;
 
   @override
+  State<ModelsTab> createState() => _ModelsTabState();
+}
+
+class _ModelsTabState extends State<ModelsTab> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final models = controller.models.where((m) => m.isShow).toList();
+    final models = widget.controller.models.where((m) => m.isShow);
     if (models.isEmpty) {
       return const EmptyHint(
         icon: Icons.devices_other,
@@ -19,123 +36,156 @@ class ModelsTab extends StatelessWidget {
         description: '请确认 assets/data/models.json 已随应用打包',
       );
     }
+    final query = _search.text.trim().toLowerCase();
+    final results = models
+        .where((m) => m.model.toLowerCase().contains(query) || m.name.toLowerCase().contains(query))
+        .toList();
+    final theme = Theme.of(context);
+    final current = widget.controller.snapshot?.device.model;
+    const searchShape = OutlineInputBorder(
+      borderSide: BorderSide.none,
+      borderRadius: BorderRadius.all(Radius.circular(30)),
+    );
 
-    final wide = isWide(context);
     return CenteredContent(
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        key: const PageStorageKey('models'),
+        padding: pageInsets(context),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          SectionCard(
-            title: '支持的设备型号（${models.length}）',
-            icon: Icons.devices,
-            children: [
-              if (wide)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('型号')),
-                      DataColumn(label: Text('名称')),
-                      DataColumn(label: Text('接口要求')),
-                      DataColumn(label: Text('温度范围')),
-                      DataColumn(label: Text('QI2')),
-                    ],
-                    rows: [
-                      for (final model in models)
-                        DataRow(cells: [
-                          DataCell(Text(model.model)),
-                          DataCell(
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 280),
-                              child: Text(model.name, overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
-                          DataCell(Text(model.connection.isEmpty ? '--' : model.connection)),
-                          DataCell(Text(model.tempRange.isEmpty ? '--' : model.tempRange)),
-                          DataCell(Text(model.supportsQi2 == true ? '支持' : '--')),
-                        ]),
-                    ],
-                  ),
-                )
-              else
-                // 手机：五列表格读不动，改成「名称 + 型号 + 三个标签」的卡片行
-                for (final model in models)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                model.name,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                            ),
-                            if (model.supportsQi2 == true)
-                              const Chip(
-                                label: Text('QI2'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          model.model,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            if (model.connection.isNotEmpty)
-                              _Tag(icon: Icons.cable, text: model.connection),
-                            if (model.tempRange.isNotEmpty)
-                              _Tag(icon: Icons.device_thermostat, text: model.tempRange),
-                          ],
-                        ),
-                        const Divider(height: 20),
-                      ],
-                    ),
-                  ),
-            ],
+          Padding(
+            padding: panelMargin,
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                fillColor: theme.colorScheme.surface,
+                hintText: '型号或名称',
+                prefixIcon: const Icon(Icons.search_rounded),
+                border: searchShape,
+                enabledBorder: searchShape,
+                focusedBorder: searchShape.copyWith(
+                  borderSide: BorderSide(color: theme.colorScheme.primary),
+                ),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '清除搜索',
+                        icon: const Icon(Icons.cancel_rounded, size: 20),
+                        onPressed: () => setState(_search.clear),
+                      ),
+              ),
+            ),
           ),
-          const SizedBox(height: 96),
+          if (results.isEmpty)
+            const EmptyHint(
+              icon: Icons.search_off_rounded,
+              title: '没有匹配的型号',
+              description: '可输入机身上的字母或数字，例如 WPB0525S',
+            )
+          else
+            SectionCard(
+              title: '支持的设备型号（${results.length}）',
+              children: [_ModelResults(models: results, current: current)],
+            ),
         ],
       ),
     );
   }
 }
 
-class _Tag extends StatelessWidget {
-  const _Tag({required this.icon, required this.text});
+class _ModelResults extends StatelessWidget {
+  const _ModelResults({required this.models, required this.current});
 
-  final IconData icon;
-  final String text;
+  final List<PowerBankModel> models;
+  final String? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        if (!isWide(context) || bounds.maxWidth < 600 * scale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, model) in models.indexed) ...[
+                if (i > 0) const Divider(height: 28),
+                _ModelRow(model: model, selected: current == model.model),
+              ],
+            ],
+          );
+        }
+        return DataTable(
+          columnSpacing: bounds.maxWidth < 790 * scale ? 16 : 32,
+          dataRowMaxHeight: 54 * scale,
+          headingRowHeight: 46 * scale,
+          columns: const [
+            DataColumn(label: Text('型号')),
+            DataColumn(columnWidth: FlexColumnWidth(), label: Text('名称')),
+            DataColumn(label: Text('接口')),
+            DataColumn(label: Text('温度范围')),
+            DataColumn(label: Text('Qi2')),
+          ],
+          rows: [
+            for (final model in models)
+              DataRow(
+                color: model.model == current
+                    ? WidgetStatePropertyAll(scheme.primaryContainer)
+                    : null,
+                cells: [
+                  DataCell(Text(model.model, style: TextStyle(color: scheme.primary))),
+                  DataCell(Text(model.name)),
+                  DataCell(Text(model.connection.isEmpty ? '--' : model.connection)),
+                  DataCell(Text(model.tempRange.isEmpty ? '--' : model.tempRange)),
+                  DataCell(Text(model.supportsQi2 == true ? '支持' : '--')),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ModelRow extends StatelessWidget {
+  const _ModelRow({required this.model, required this.selected});
+
+  final PowerBankModel model;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 4),
-          Text(text, style: theme.textTheme.labelSmall),
-        ],
-      ),
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(model.model, style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary)),
+            if (selected) Icon(Icons.check_circle_rounded, size: 19, color: scheme.primary),
+            if (model.supportsQi2 == true)
+              Text('Qi2', style: theme.textTheme.labelMedium?.copyWith(color: scheme.tertiary)),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(model.name, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 16,
+          runSpacing: 4,
+          children: [
+            if (model.connection.isNotEmpty)
+              Text('连接 ${model.connection} 口', style: theme.textTheme.bodySmall),
+            if (model.tempRange.isNotEmpty) Text(model.tempRange, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ],
     );
   }
 }

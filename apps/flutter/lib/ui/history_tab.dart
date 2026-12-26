@@ -31,8 +31,7 @@ class HistorySection extends StatelessWidget {
     final incomplete = history != null && (!history.complete || history.error != null);
 
     // 没有任何可展示的明细：只占一行紧凑卡片。
-    if (history == null ||
-        (!incomplete && records.isEmpty && alerts.isEmpty && filtered.isEmpty)) {
+    if (history == null || (!incomplete && records.isEmpty && alerts.isEmpty && filtered.isEmpty)) {
       final bool noReported = reported == 0;
       final String note;
       if (noReported) {
@@ -48,24 +47,19 @@ class HistorySection extends StatelessWidget {
         icon: Icons.history_edu,
         trailing: Text(
           '$reported 条',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 noReported ? Icons.verified_outlined : Icons.info_outline,
                 size: 18,
-                color: noReported
-                    ? theme.colorScheme.onSurfaceVariant
-                    : theme.colorScheme.error,
+                color: noReported ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.error,
               ),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(note, style: theme.textTheme.bodyMedium),
-              ),
+              Expanded(child: Text(note, style: theme.textTheme.bodyMedium)),
             ],
           ),
         ],
@@ -140,9 +134,9 @@ class HistorySection extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final alert in alerts)
-                Chip(
-                  avatar: Icon(Icons.error_outline, size: 18, color: theme.colorScheme.error),
-                  label: Text(alert),
+                Text(
+                  alert,
+                  style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.error),
                 ),
             ],
           ),
@@ -156,48 +150,10 @@ class HistorySection extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
             ),
           ),
-        for (final record in records)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 6,
-                  height: 40,
-                  margin: const EdgeInsets.only(right: 12, top: 2),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.error,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record.errorDescription,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${record.localTime} · 电芯 ${record.cellId} · '
-                        '${record.chargeState.description} · 异常值 ${record.value}'
-                        '${record.nameKey == null ? '' : ' · ${record.nameKey}'}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (records.isNotEmpty) _HistoryTable(records: records),
         if (filtered.isNotEmpty)
           CollapsibleCard(
+            margin: const EdgeInsets.only(top: 8),
             title: '已过滤的脏数据（${filtered.length} 条）',
             icon: Icons.filter_alt_off,
             // 只有过滤数据时直接展开明细，方便查看这类设备的原始返回。
@@ -211,6 +167,95 @@ class HistorySection extends StatelessWidget {
                 ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+class _HistoryTable extends StatelessWidget {
+  const _HistoryTable({required this.records});
+  final List<HistoryRecord> records;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final stacked = bounds.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 25;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!stacked)
+              DefaultTextStyle(
+                style: theme.textTheme.bodySmall!,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: _row(const Text('时间'), const Text('类型'), const Text('异常值')),
+                ),
+              ),
+            for (final (index, record) in records.indexed) ...[
+              if (index > 0 || !stacked)
+                Divider(color: theme.colorScheme.onSurface.withValues(alpha: .1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: _record(context, record, stacked),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _row(Widget time, Widget type, Widget value) => Row(
+    children: [
+      Expanded(flex: 4, child: time),
+      const SizedBox(width: 8),
+      Expanded(flex: 5, child: type),
+      const SizedBox(width: 8),
+      Expanded(
+        flex: 2,
+        child: Align(alignment: Alignment.centerRight, child: value),
+      ),
+    ],
+  );
+
+  Widget _record(BuildContext context, HistoryRecord record, bool stacked) {
+    final theme = Theme.of(context);
+    final detail = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(record.errorDescription, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          '电芯 ${record.cellId} · ${record.chargeState.description}',
+          style: theme.textTheme.bodySmall,
+        ),
+        if (record.nameKey != null) Text(record.nameKey!, style: theme.textTheme.bodySmall),
+      ],
+    );
+    final value = Text(
+      '${record.value}',
+      style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.error),
+    );
+    if (!stacked) {
+      return _row(Text(record.localTime, style: theme.textTheme.bodyMedium), detail, value);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(record.localTime, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 6),
+        detail,
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('异常值', style: theme.textTheme.bodySmall),
+            value,
+          ],
+        ),
       ],
     );
   }

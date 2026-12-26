@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/mipb_controller.dart';
 import '../services/record_store.dart';
+import 'scroll_surface.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
-/// 当前设备的读取记录：每条显示采集时间、关键数值与相对上一条的变化。
+/// 当前设备的读取记录，放在概览的滚动视口内。
 class RecordSection extends StatelessWidget {
   const RecordSection({super.key, required this.controller});
 
@@ -20,42 +22,39 @@ class RecordSection extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final log = controller.deviceLog;
-        final records = log?.records ?? const <ReadRecord>[];
         final archiveIssue = _archiveIssue(store);
-        if (records.isEmpty) {
-          return CollapsibleCard(
-            title: '读取记录',
-            icon: Icons.timeline,
-            initiallyExpanded: archiveIssue != null,
-            summary:
-                archiveIssue ??
-                (store.archiveStatus == RecordArchiveStatus.firstUse
-                    ? '首次使用，点「保存本次记录」开始建立这台充电宝的归档'
-                    : '还没有记录，点「保存本次记录」开始累积变化'),
-            children: [
-              if (archiveIssue != null) ...[
-                _ArchiveIssueBanner(message: archiveIssue, onRetry: store.load),
-                const SizedBox(height: 12),
+        if (log == null || log.records.isEmpty) {
+          return SliverToBoxAdapter(
+            child: CollapsibleCard(
+              title: '读取记录',
+              icon: Icons.timeline,
+              initiallyExpanded: archiveIssue != null,
+              summary: archiveIssue ?? (controller.demoMode ? '演示模式下归档只读' : '还没有记录，点「保存本次记录」开始归档'),
+              children: [
+                if (archiveIssue != null) ...[
+                  _ArchiveIssueBanner(message: archiveIssue, onRetry: store.load),
+                  const SizedBox(height: 12),
+                ],
+                const Text(
+                  '每次保存都会记下电量、温度、电压、健康度、循环次数等字段，'
+                  '并与上一条对比，方便观察充电宝的老化与异常。',
+                ),
               ],
-              const Text(
-                '每次保存都会记下电量、温度、电压、健康度、循环次数等字段，'
-                '并与上一条对比，方便观察充电宝的老化与异常。',
-              ),
-            ],
+            ),
           );
         }
 
+        final records = log.records;
         final latest = records.last;
         final latestSummary =
             '最近 ${_stamp(latest)} · 电量 ${latest.level}% · '
             '健康度 ${latest.health}% · 循环 ${latest.cycles} 次';
-        return CollapsibleCard(
+        return CollapsibleCard.sliver(
+          key: ValueKey(log.sn),
           title: '读取记录（${records.length} 条）',
           icon: Icons.timeline,
           initiallyExpanded: true,
-          summary: archiveIssue == null
-              ? latestSummary
-              : '归档不可用 · $latestSummary',
+          summary: archiveIssue == null ? latestSummary : '归档不可用 · $latestSummary',
           trailing: controller.demoMode
               ? null
               : IconButton(
@@ -63,40 +62,18 @@ class RecordSection extends StatelessWidget {
                   icon: const Icon(Icons.delete_sweep_outlined, size: 20),
                   onPressed: () => _confirmClear(context),
                 ),
-          children: [
-            if (archiveIssue != null) ...[
-              _ArchiveIssueBanner(message: archiveIssue, onRetry: store.load),
-              const SizedBox(height: 12),
-            ],
-            // 最新的在最上面
-            for (var i = records.length - 1; i >= 0; i--)
-              _recordTile(context, log!.sn, records, i),
-          ],
+          body: _RecordList(
+            controller: controller,
+            log: log,
+            leading: archiveIssue == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _ArchiveIssueBanner(message: archiveIssue, onRetry: store.load),
+                  ),
+          ),
         );
       },
-    );
-  }
-
-  Widget _recordTile(
-    BuildContext context,
-    String deviceSn,
-    List<ReadRecord> records,
-    int index,
-  ) {
-    final target = records[index];
-    return _RecordTile(
-      record: target,
-      previous: index > 0 ? records[index - 1] : null,
-      index: index + 1,
-      onDelete: controller.demoMode
-          ? null
-          : () => unawaited(
-              _runStoreOperation(
-                context,
-                '删除记录',
-                () => controller.deleteMatchingRecord(deviceSn, target),
-              ),
-            ),
     );
   }
 
@@ -106,14 +83,16 @@ class RecordSection extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('清空这台充电宝的记录？'),
         content: const Text('删除后无法恢复，「我的充电宝」标记会保留。'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('清空'),
           ),
@@ -121,19 +100,14 @@ class RecordSection extends StatelessWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await _runStoreOperation(
-        context,
-        '清空记录',
-        () => controller.clearRecords(deviceSn: deviceSn),
-      );
+      await _runStoreOperation(context, '清空记录', () => controller.clearRecords(deviceSn: deviceSn));
     }
   }
 }
 
 String? _archiveIssue(RecordStore store) => switch (store.archiveStatus) {
   RecordArchiveStatus.readFailed => '无法读取 records.json，读取记录归档不可用；设备读取功能不受影响',
-  RecordArchiveStatus.parseFailed =>
-    'records.json 内容无法解析，已保留原文件，读取记录归档不可用；设备读取功能不受影响',
+  RecordArchiveStatus.parseFailed => 'records.json 内容无法解析，已保留原文件，读取记录归档不可用；设备读取功能不受影响',
   RecordArchiveStatus.notLoaded ||
   RecordArchiveStatus.firstUse ||
   RecordArchiveStatus.ready => null,
@@ -155,28 +129,38 @@ class _ArchiveIssueBanner extends StatelessWidget {
         color: theme.colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 20,
-            color: theme.colorScheme.onErrorContainer,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final text = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline, size: 20, color: theme.colorScheme.onErrorContainer),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onErrorContainer,
+                  ),
+                ),
               ),
-            ),
-          ),
-          TextButton(
+            ],
+          );
+          final retry = TextButton(
             onPressed: () => unawaited(onRetry()),
             child: const Text('重试读取'),
-          ),
-        ],
+          );
+          if (bounds.maxWidth < MediaQuery.textScalerOf(context).scale(13) * 23) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [text, retry]);
+          }
+          return Row(
+            children: [
+              Expanded(child: text),
+              const SizedBox(width: 8),
+              retry,
+            ],
+          );
+        },
       ),
     );
   }
@@ -198,10 +182,57 @@ Future<void> _runStoreOperation(
         duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: '重试',
-          onPressed: () =>
-              unawaited(_runStoreOperation(context, action, operation)),
+          onPressed: () => unawaited(_runStoreOperation(context, action, operation)),
         ),
       ),
+    );
+  }
+}
+
+/// 归档按时间正序存储，概览和「我的充电宝」都从最近一次读取开始显示。
+class _RecordList extends StatelessWidget {
+  const _RecordList({required this.controller, required this.log, this.leading});
+
+  final MipbController controller;
+  final DeviceLog log;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final records = log.records;
+    return SliverMainAxisGroup(
+      slivers: [
+        if (leading != null) SliverToBoxAdapter(child: leading),
+        if (records.isEmpty)
+          const SliverToBoxAdapter(child: Text('这台还没有保存过记录'))
+        else
+          SliverList.builder(
+            itemCount: records.length,
+            findChildIndexCallback: (key) {
+              final i = records.indexOf((key as ObjectKey).value as ReadRecord);
+              return i < 0 ? null : records.length - 1 - i;
+            },
+            itemBuilder: (_, index) {
+              final i = records.length - 1 - index;
+              final target = records[i];
+              return _RecordTile(
+                key: ObjectKey(target),
+                record: target,
+                previous: i > 0 ? records[i - 1] : null,
+                index: i + 1,
+                onDelete: controller.demoMode
+                    ? null
+                    : () => unawaited(
+                        _runStoreOperation(
+                          context,
+                          '删除记录',
+                          () => controller.deleteMatchingRecord(log.sn, target),
+                        ),
+                      ),
+              );
+            },
+          ),
+      ],
     );
   }
 }
@@ -209,6 +240,7 @@ Future<void> _runStoreOperation(
 /// 一条记录：时间 + 关键值 + 变化标签，点开看全部字段
 class _RecordTile extends StatefulWidget {
   const _RecordTile({
+    super.key,
     required this.record,
     required this.previous,
     required this.index,
@@ -224,11 +256,15 @@ class _RecordTile extends StatefulWidget {
   State<_RecordTile> createState() => _RecordTileState();
 }
 
-class _RecordTileState extends State<_RecordTile> {
+class _RecordTileState extends State<_RecordTile> with AutomaticKeepAliveClientMixin {
   bool _expanded = false;
 
   @override
+  bool get wantKeepAlive => _expanded;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final record = widget.record;
     final deltas = computeDeltas(widget.previous, widget.record);
@@ -238,75 +274,78 @@ class _RecordTileState extends State<_RecordTile> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '#${widget.index}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSecondaryContainer,
-                        fontWeight: FontWeight.w700,
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                setState(() => _expanded = !_expanded);
+                updateKeepAlive();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '#${widget.index}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _stamp(record),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _stamp(record),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        // 每项整体换行，避免「循环」和数字被拆到两行
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 2,
-                          children: [
-                            for (final item in <String>[
-                              '电量 ${record.level}%',
-                              '${record.temperature} °C',
-                              '${record.voltageVolt.toStringAsFixed(2)} V',
-                              '健康度 ${record.health}%',
-                              '循环 ${record.cycles} 次',
-                            ])
-                              Text(
-                                item,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 2),
+                          // 每项整体换行，避免「循环」和数字被拆到两行
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 2,
+                            children: [
+                              for (final item in <String>[
+                                '电量 ${record.level}%',
+                                '${record.temperature} °C',
+                                '${record.voltageVolt.toStringAsFixed(2)} V',
+                                '健康度 ${record.health}%',
+                                '循环 ${record.cycles} 次',
+                              ])
+                                Text(
+                                  item,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  AnimatedRotation(
-                    turns: _expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    child: Icon(
-                      Icons.expand_more,
-                      size: 20,
-                      color: theme.colorScheme.onSurfaceVariant,
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Icon(
+                        Icons.expand_more,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -317,9 +356,7 @@ class _RecordTileState extends State<_RecordTile> {
               child: Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: [
-                  for (final delta in deltas) _DeltaChip(delta: delta),
-                ],
+                children: [for (final delta in deltas) _DeltaChip(delta: delta)],
               ),
             ),
           AnimatedSize(
@@ -336,18 +373,9 @@ class _RecordTileState extends State<_RecordTile> {
                           items: [
                             InfoItem('电量', '${record.level} %'),
                             InfoItem('温度', '${record.temperature} °C'),
-                            InfoItem(
-                              '电压',
-                              '${record.voltageVolt.toStringAsFixed(3)} V',
-                            ),
-                            InfoItem(
-                              '电流',
-                              '${record.currentAmp.toStringAsFixed(3)} A',
-                            ),
-                            InfoItem(
-                              '功率',
-                              '${record.powerWatt.toStringAsFixed(2)} W',
-                            ),
+                            InfoItem('电压', '${record.voltageVolt.toStringAsFixed(3)} V'),
+                            InfoItem('电流', '${record.currentAmp.toStringAsFixed(3)} A'),
+                            InfoItem('功率', '${record.powerWatt.toStringAsFixed(2)} W'),
                             InfoItem('健康度', '${record.health} %'),
                             InfoItem('循环次数', '${record.cycles} 次'),
                             InfoItem('电芯数量', '${record.cellCount} 颗'),
@@ -370,6 +398,7 @@ class _RecordTileState extends State<_RecordTile> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
                               onPressed: widget.onDelete,
                               icon: const Icon(Icons.delete_outline, size: 18),
                               label: const Text('删除这条'),
@@ -380,7 +409,7 @@ class _RecordTileState extends State<_RecordTile> {
                   )
                 : const SizedBox(width: double.infinity),
           ),
-          const Divider(height: 18),
+          if (widget.index > 1) const Divider(height: 16),
         ],
       ),
     );
@@ -403,20 +432,12 @@ class _DeltaChip extends StatelessWidget {
             dark ? Colors.green.shade900 : Colors.green.shade50,
             dark ? Colors.green.shade200 : Colors.green.shade800,
           )
-        : (
-            theme.colorScheme.surfaceContainerHighest,
-            theme.colorScheme.onSurfaceVariant,
-          );
+        : (theme.colorScheme.surfaceContainerHighest, theme.colorScheme.onSurfaceVariant);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(8),
-      ),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8)),
       child: Text(
-        delta.changed
-            ? '${delta.label} ${delta.diffText}'
-            : '${delta.label} 无变化',
+        delta.changed ? '${delta.label} ${delta.diffText}' : '${delta.label} 无变化',
         style: theme.textTheme.labelSmall?.copyWith(color: foreground),
       ),
     );
@@ -437,16 +458,13 @@ class MyPowerBanksPage extends StatelessWidget {
       builder: (context, _) {
         final devices = store.sortedDevices;
         final archiveIssue = _archiveIssue(store);
-        return Scaffold(
-          appBar: AppBar(title: const Text('我的充电宝')),
-          body: devices.isEmpty
+        return DetailScaffold(
+          title: '我的充电宝',
+          builder: (context) => devices.isEmpty
               ? EmptyHint(
-                  icon: archiveIssue == null
-                      ? Icons.bookmark_border
-                      : Icons.error_outline,
+                  icon: archiveIssue == null ? Icons.bookmark_border : Icons.error_outline,
                   title: archiveIssue == null ? '还没有记录' : '读取记录归档不可用',
-                  description:
-                      archiveIssue ?? '连接充电宝后点「保存本次记录」，这里会按每台充电宝归档每次读取的变化',
+                  description: archiveIssue ?? '连接充电宝后点「保存本次记录」，这里会按每台充电宝归档每次读取的变化',
                   action: archiveIssue == null
                       ? null
                       : FilledButton.tonalIcon(
@@ -456,57 +474,45 @@ class MyPowerBanksPage extends StatelessWidget {
                         ),
                 )
               : CenteredContent(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    children: [
-                      if (archiveIssue != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                          child: _ArchiveIssueBanner(
-                            message: archiveIssue,
-                            onRetry: store.load,
+                  child: CustomScrollView(
+                    slivers: [
+                      pageSlivers(context, [
+                        if (archiveIssue != null)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: panelMargin,
+                              child: _ArchiveIssueBanner(
+                                message: archiveIssue,
+                                onRetry: store.load,
+                              ),
+                            ),
                           ),
-                        ),
-                      for (final log in devices)
-                        CollapsibleCard(
-                          title: log.name,
-                          icon: log.mine ? Icons.star : Icons.devices_other,
-                          // 自己的充电宝默认展开，其余折叠
-                          initiallyExpanded: log.mine,
-                          summary:
-                              '${log.model} · SN ${log.sn} · ${log.records.length} 条记录',
-                          children: [
-                            if (log.records.isEmpty)
-                              const Text('这台还没有保存过记录')
-                            else
-                              for (var i = log.records.length - 1; i >= 0; i--)
-                                _recordTile(context, log, i),
-                          ],
-                        ),
-                      const SizedBox(height: 24),
+                        for (final log in devices)
+                          CollapsibleCard.sliver(
+                            key: ValueKey(log.sn),
+                            title: log.name,
+                            icon: log.mine ? Icons.star : Icons.devices_other,
+                            // 自己的充电宝默认展开，其余折叠
+                            initiallyExpanded: log.mine,
+                            summary: '${log.model} · SN ${log.sn} · ${log.records.length} 条记录',
+                            body: _RecordList(
+                              controller: controller,
+                              log: log,
+                              leading: Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: SelectableText(
+                                  '${log.model}  ·  SN ${log.sn}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ]),
                     ],
                   ),
                 ),
         );
       },
-    );
-  }
-
-  Widget _recordTile(BuildContext context, DeviceLog log, int index) {
-    final target = log.records[index];
-    return _RecordTile(
-      record: target,
-      previous: index > 0 ? log.records[index - 1] : null,
-      index: index + 1,
-      onDelete: controller.demoMode
-          ? null
-          : () => unawaited(
-              _runStoreOperation(
-                context,
-                '删除记录',
-                () => controller.deleteMatchingRecord(log.sn, target),
-              ),
-            ),
     );
   }
 }
@@ -516,12 +522,9 @@ Future<void> copyText(BuildContext context, String label, String value) async {
   if (value.isEmpty || value == '--') return;
   await Clipboard.setData(ClipboardData(text: value));
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('已复制$label：$value'),
-      duration: const Duration(seconds: 2),
-    ),
-  );
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text('已复制$label：$value'), duration: const Duration(seconds: 2)));
 }
 
 String _stamp(ReadRecord record) {

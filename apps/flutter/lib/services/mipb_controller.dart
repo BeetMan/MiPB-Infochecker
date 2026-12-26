@@ -44,7 +44,10 @@ class MipbController extends ChangeNotifier {
 
   /// 「我的充电宝」与每次读取的记录（按 SN 归档，持久化到应用数据目录）
   final RecordStore records = RecordStore();
-  List<SessionEvent> events = <SessionEvent>[];
+
+  /// 收发报文只影响调试列表，轮询收到新帧时不重建正在滚动的概览页。
+  final events = ValueNotifier<List<SessionEvent>>(const []);
+
   List<PowerBankModel> models = <PowerBankModel>[];
   List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[];
 
@@ -785,10 +788,7 @@ class MipbController extends ChangeNotifier {
     return _call('buildFrame', {'cmd': cmd, 'payloadHex': payloadHex});
   }
 
-  void clearEvents() {
-    events = <SessionEvent>[];
-    notifyListeners();
-  }
+  void clearEvents() => events.value = const [];
 
   // ---------------------------------------------------------------------------
   // 导出
@@ -900,11 +900,10 @@ class MipbController extends ChangeNotifier {
           .whereType<Map>()
           .map((e) => SessionEvent.fromJson(Map<String, dynamic>.from(e)))
           .toList();
-      events = <SessionEvent>[...events, ...parsed];
-      if (events.length > _maxEvents) {
-        events = events.sublist(events.length - _maxEvents);
-      }
-      notifyListeners();
+      final next = [...events.value, ...parsed];
+      events.value = next.length > _maxEvents
+          ? next.sublist(next.length - _maxEvents)
+          : next;
     } catch (_) {
       // 事件读取失败不影响主流程
     }
@@ -1015,6 +1014,7 @@ class MipbController extends ChangeNotifier {
       unawaited(_closeInIsolate(currentHandle, false));
     }
     unawaited(_teardownUsb());
+    events.dispose();
     super.dispose();
   }
 }

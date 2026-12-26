@@ -1,162 +1,218 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/mipb_controller.dart';
+import 'power_bank_figure.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
-/// 未连接时的提示卡片（含连接按钮与候选设备列表）
 class ConnectHint extends StatelessWidget {
-  const ConnectHint({super.key, required this.controller, this.compact = false});
+  const ConnectHint({super.key, required this.controller, this.logSliver});
 
   final MipbController controller;
-  final bool compact;
+  final Widget? logSliver;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final connecting = controller.state == LinkState.connecting;
+    final failed = controller.state == LinkState.failed;
+    final devices = controller.candidates;
+    final compact = logSliver != null || devices.isNotEmpty;
+    final steps = [
+      (
+        Icons.cable_rounded,
+        '连接数据线',
+        controller.usbSupported ? '用 OTG 数据线连接手机和充电宝。部分手机需先在设置中开启 OTG。' : '用支持数据传输的 USB 线连接电脑和充电宝。',
+      ),
+      (Icons.touch_app_outlined, '进入数据传输模式', '部分型号需连续快速按 8 次充电宝按键。连接后会自动读取设备信息。'),
+      (
+        Icons.usb_rounded,
+        '确认连接接口',
+        isWide(context)
+            ? '在左侧「支持型号」查看指定接口。WPB0525S 使用 C1 口。'
+            : '在右上角「更多」的「支持的型号」中查看指定接口。WPB0525S 使用 C1 口。',
+      ),
+    ];
 
-    return CenteredContent(
-      maxWidth: 720,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        children: [
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.usb, size: 28, color: theme.colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text('连接小米充电宝', style: theme.textTheme.titleLarge),
-                      ),
-                    ],
+    final panels = <Widget>[
+      Card(
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final side = bounds.maxWidth >= 560;
+            final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
+            final figure = PowerBankFigure(
+              size: compact || largeText
+                  ? 104
+                  : side
+                  ? 192
+                  : 144,
+            );
+            final details = Column(
+              crossAxisAlignment: side ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: [
+                Text(
+                  '连接小米充电宝',
+                  textAlign: side ? TextAlign.start : TextAlign.center,
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  controller.message ??
+                      (devices.isEmpty
+                          ? '连接后即可读取电量、健康度和电芯状态。'
+                          : '已发现 ${devices.length} 台设备，可在下方选择要连接的充电宝。'),
+                  textAlign: side ? TextAlign.left : TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    height: 1.55,
+                    color: failed ? scheme.error : scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 12),
+                ),
+                if (controller.boundSn != null) ...[
+                  const SizedBox(height: 8),
+                  Text('上次连接的设备 SN  ${controller.boundSn}', style: theme.textTheme.bodySmall),
+                ],
+                if (!controller.canConnect && !failed) ...[
+                  const SizedBox(height: 8),
                   Text(
-                    controller.usbSupported
-                        ? '用 OTG 数据线把充电宝接到手机，并让它进入「数据传输模式」'
-                            '（部分型号需要连按 8 次按键）。连接后会自动握手并读取全部信息。'
-                        : '用数据线把充电宝接到电脑，并让它进入「数据传输模式」'
-                            '（部分型号需要连按 8 次按键）。连接后会自动握手并读取全部信息。',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                    '当前平台构建未包含 USB 直连能力，请使用桥接方式连接。',
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
                   ),
-                  if (controller.boundSn != null &&
-                      controller.state != LinkState.connected) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      '上次连接的设备 SN：${controller.boundSn}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                ],
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: side ? WrapAlignment.start : WrapAlignment.center,
+                  children: [
+                    FilledButton(
+                      onPressed: connecting ? null : () => controller.connect(),
+                      child: Text(connecting ? '正在连接…' : '连接充电宝'),
+                    ),
+                    OutlinedButton(
+                      onPressed: connecting ? null : controller.scan,
+                      child: const Text('重新扫描'),
                     ),
                   ],
-                  if (controller.message != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
+                ),
+              ],
+            );
+            return Ink(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: side ? const Alignment(.53, -.04) : const Alignment(0, -.62),
+                  radius: .86,
+                  colors: [
+                    scheme.primary.withValues(
+                      alpha: theme.brightness == Brightness.dark ? .2 : .12,
+                    ),
+                    scheme.primary.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+              padding: side
+                  ? const EdgeInsets.symmetric(horizontal: 36, vertical: 24)
+                  : const EdgeInsets.fromLTRB(panelInset, 12, panelInset, 20),
+              child: side
+                  ? Row(
+                      children: [
+                        Expanded(flex: 3, child: details),
+                        const SizedBox(width: 20),
+                        Expanded(flex: 2, child: Center(child: figure)),
+                      ],
+                    )
+                  : Column(children: [figure, const SizedBox(height: 6), details]),
+            );
+          },
+        ),
+      ),
+      if (devices.isNotEmpty)
+        SectionCard(
+          title: '检测到的设备（${devices.length}）',
+          children: [
+            for (final (i, device) in devices.indexed) ...[
+              if (i > 0) const Divider(height: 24),
+              _device(context, device, connecting),
+            ],
+          ],
+        ),
+      if (logSliver == null)
+        SectionCard(
+          title: '连接指南',
+          trailing: Text('协议核心 ${controller.coreVersion}', style: theme.textTheme.bodySmall),
+          children: [
+            for (final (icon, title, body) in steps)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: scheme.primaryContainer,
+                      child: Icon(icon, size: 22, color: scheme.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.info_outline, size: 18, color: theme.colorScheme.error),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              controller.message!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
+                          Text(title, style: theme.textTheme.titleSmall),
+                          const SizedBox(height: 4),
+                          Text(body, style: theme.textTheme.bodySmall?.copyWith(height: 1.5)),
                         ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: connecting ? null : () => controller.connect(),
-                        icon: connecting
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.link),
-                        label: Text(connecting ? '正在连接…' : '连接充电宝'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: connecting ? null : () => controller.scan(),
-                        icon: const Icon(Icons.search),
-                        label: const Text('重新扫描'),
-                      ),
-                    ],
-                  ),
-                  if (!controller.canConnect) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      '当前平台构建未包含 USB 直连能力（桌面端需要 hidapi，'
-                      'Android 需要 UsbManager 插件），请使用桥接方式连接。',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          if (controller.candidates.isNotEmpty)
-            SectionCard(
-              title: '检测到的设备（${controller.candidates.length}）',
-              icon: Icons.devices,
-              children: [
-                for (final device in controller.candidates)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.battery_charging_full),
-                    title: Text('${device['productName'] ?? '未知设备'}'),
-                    subtitle: Text(_describe(device)),
-                    trailing: FilledButton.tonal(
-                      onPressed: connecting
-                          ? null
-                          : () => controller.connect(path: device['path']?.toString()),
-                      child: Text(controller.awaitingUserSelection ? '选择并连接' : '连接'),
-                    ),
-                  ),
-              ],
-            ),
-          if (!compact)
-            SectionCard(
-              title: '使用提示',
-              icon: Icons.help_outline,
-              children: [
-                KeyValueRow(
-                  label: '支持型号',
-                  value: isWide(context)
-                      ? '见左侧导航栏「支持型号」（含 WPB0525S 等）'
-                      : '见右上角菜单「支持的型号」（含 WPB0525S 等）',
                 ),
-                const KeyValueRow(label: '数据模式', value: '充电宝进入数据传输模式后才会出现在设备列表'),
-                const KeyValueRow(label: '退出数据模式', value: '连接后可点击右上角菜单「让充电宝退出数据传输模式」'),
-                KeyValueRow(label: '协议核心', value: 'Rust mipb-core ${controller.coreVersion}'),
-              ],
-            ),
+              ),
+            const Divider(height: 24),
+            Text('退出数据模式时，请在「更多」中选择「让充电宝退出数据传输模式」。', style: theme.textTheme.bodySmall),
+          ],
+        ),
+    ];
+    return CenteredContent(
+      child: CustomScrollView(
+        slivers: [
+          pageSlivers(context, [SliverList.list(children: panels), ?logSliver]),
         ],
       ),
+    );
+  }
+
+  Widget _device(BuildContext context, Map<String, dynamic> device, bool connecting) {
+    final theme = Theme.of(context);
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('${device['productName'] ?? '未知设备'}', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(_describe(device), style: theme.textTheme.bodySmall),
+      ],
+    );
+    final action = FilledButton.tonal(
+      onPressed: connecting ? null : () => controller.connect(path: device['path']?.toString()),
+      child: Text(controller.awaitingUserSelection ? '选择并连接' : '连接'),
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final textSize = MediaQuery.textScalerOf(context).scale(14);
+        if (bounds.maxWidth < textSize * (controller.awaitingUserSelection ? 25 : 21)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [details, const SizedBox(height: 12), action],
+          );
+        }
+        return Row(
+          children: [
+            Icon(Icons.battery_charging_full_rounded, color: theme.colorScheme.tertiary),
+            const SizedBox(width: 12),
+            Expanded(child: details),
+            const SizedBox(width: 12),
+            action,
+          ],
+        );
+      },
     );
   }
 

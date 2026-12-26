@@ -405,7 +405,11 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: RecordSection(controller: controller)),
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [RecordSection(controller: controller)],
+          ),
+        ),
       ),
     );
     await tester.pump();
@@ -422,6 +426,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.clearAttempts, <String>['SN-A', 'SN-A']);
+  });
+
+  testWidgets('长记录列表按需布局，滚回时保留展开状态和删除目标', (tester) async {
+    final controller = _FakeSaveController()..snapshot = _snapshot(sn: 'SN-A');
+    addTearDown(controller.dispose);
+    final rows = List.generate(300, (i) => _record(cycles: i));
+    controller.records.devices['SN-A'] = DeviceLog(
+      sn: 'SN-A',
+      model: 'TEST1000',
+      name: '测试充电宝',
+      records: rows,
+    );
+    Widget archive() => MaterialApp(
+      home: Scaffold(
+        body: CustomScrollView(
+          slivers: [RecordSection(controller: controller)],
+        ),
+      ),
+    );
+    final target = rows.last;
+    await tester.pumpWidget(archive());
+    expect(find.text('#300'), findsOneWidget);
+    expect(find.text('#1', skipOffstage: false), findsNothing);
+    await tester.tap(find.text('#300'));
+    await tester.pumpAndSettle();
+    final list = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    list.jumpTo(4000);
+    await tester.pumpAndSettle();
+    expect(find.text('#300'), findsNothing);
+    list.jumpTo(0);
+    await tester.pumpAndSettle();
+    // 达到上限后保存新记录，原来展开的记录从 #300 变成 #299。
+    rows
+      ..removeAt(0)
+      ..add(_record(cycles: 300));
+    await tester.pumpWidget(archive());
+    await tester.pumpAndSettle();
+    final delete = find.text('删除这条');
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(controller.deleteAttempt, ('SN-A', target));
   });
 
   group('computeDeltas', () {
@@ -470,6 +519,12 @@ class _FakeSaveController extends MipbController {
   final List<Snapshot> attemptedSnapshots = <Snapshot>[];
   final List<Snapshot> mineAttempts = <Snapshot>[];
   final List<String> clearAttempts = <String>[];
+  (String, ReadRecord)? deleteAttempt;
+
+  @override
+  Future<void> deleteMatchingRecord(String sn, ReadRecord record) async {
+    deleteAttempt = (sn, record);
+  }
 
   @override
   Future<void> setMine(bool mine, {Snapshot? target}) async {
