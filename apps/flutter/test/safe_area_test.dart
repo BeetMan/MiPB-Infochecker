@@ -552,6 +552,17 @@ void main() {
     expect(commands.pixels, closeTo(commandOffset, .01));
   });
 
+  testWidgets('桌面加载演示快照时，状态和读数在同一帧显示', (tester) async {
+    final controller = await _open(tester, const Size(1280, 720), insets: const FakeViewPadding());
+    expect(find.text('未连接'), findsOneWidget);
+    controller.loadDemoSnapshotJson(File('test/fixtures/readall.json').readAsStringSync());
+    await tester.pump();
+    expect(find.text('WPB0525S'), findsOneWidget);
+    expect(find.text('演示模式 · 未连接设备'), findsOneWidget);
+    expect(find.text('未连接'), findsNothing);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('桌面缩小窗口和放大字号时，顶栏只显示放得下的完整信息', (tester) async {
     final controller = await _open(tester, const Size(1280, 720), insets: const FakeViewPadding());
     await _load(tester, controller);

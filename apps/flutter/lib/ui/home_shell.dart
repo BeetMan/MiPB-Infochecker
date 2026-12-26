@@ -161,13 +161,13 @@ class _HomeShellState extends State<HomeShell> {
     } else {
       await controller.connect();
     }
-    await Future<void>.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+    await precacheImage(const AssetImage('assets/icon.png'), context);
     final base = outPath.endsWith('.png') ? outPath.substring(0, outPath.length - 4) : outPath;
     await _capture('$base.png');
     for (final (index, name) in const [(1, 'cells'), (2, 'console'), (3, 'models')]) {
       if (index == 3 && !_wide) break;
       await _select(index);
-      await Future<void>.delayed(const Duration(milliseconds: 900));
       await _capture('$base-$name.png');
     }
     exit(0);
@@ -175,6 +175,11 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _capture(String path) async {
     try {
+      // 冷启动时首帧可能很晚，等布局和切页动画实际完成再读取图层。
+      final binding = WidgetsBinding.instance;
+      do {
+        await binding.endOfFrame;
+      } while (binding.transientCallbackCount > 0);
       final boundary = _boundaryKey.currentContext?.findRenderObject();
       if (boundary is! RenderRepaintBoundary) return;
       final image = await boundary.toImage(pixelRatio: 2);
@@ -602,7 +607,7 @@ class _HomeShellState extends State<HomeShell> {
                     children: [
                       FittedBox(fit: BoxFit.scaleDown, child: _switchLabel(context, label, title)),
                       const SizedBox(height: 2),
-                      _switchLabel(context, state, status),
+                      status,
                     ],
                   ),
           ),
