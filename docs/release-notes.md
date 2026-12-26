@@ -1,18 +1,25 @@
-> **目前仅在小米金沙江 5000 新版（WPB0525S，超薄磁吸 5000 27W）上得到充分验证。** 型号列表中的其他设备仍需实测。
+## 本次更新
 
-## MiPB InfoChecker
+- **概览与电芯**　重新排布电量、健康度、循环和电芯读数。手机可以在概览展开设备资料。宽屏可并排查看设备和电池组信息。
+- **滚动与切页**　改善 Android 连续拖动时的跟手性。点按或横拖底栏时，原页会停在离开的位置。修复展开读取记录、编码详情时列表自行滚动的问题。
+- **桌面窗口**　连接状态和读数同步更新。缩小窗口或放大字号时，顶栏保留完整的状态信息，型号查询会按可用宽度切换表格或列表。
 
-通过 USB 读取充电宝电量、健康度、循环次数和各节电芯状态，查看电芯编码及历史异常。可以按设备保存读数、比较变化，也可以导出完整 JSON 或用于反馈的脱敏 JSON。
+[查看手机和桌面截图](https://github.com/BeetMan/MiPB-Infochecker#界面预览) · [安装说明](https://github.com/BeetMan/MiPB-Infochecker#下载与安装) · [反馈问题](https://github.com/BeetMan/MiPB-Infochecker/issues)
 
-## 下载与安装
+## 选择下载文件
 
-- **macOS 12 及以上**　下载 `macOS-universal.dmg`，支持 Apple Silicon 和 Intel。将应用拖入「应用程序」。已使用 Developer ID 签名，尚未公证，首次启动可能收到系统提示。
-- **Android 7.0 及以上 ARM64**　下载 `Android-arm64.apk`，手机需支持 USB Host / OTG。已使用正式密钥签名。安装过测试签名版的用户请先保存所需数据，卸载旧版会清除本地记录。新版的 USB 授权、重连及主动退出仍待真机复验。
-- **Windows x64**　推荐下载 `Windows-x64-Setup.exe`，支持简体中文和英文，默认只为当前用户安装。需要免安装版时下载 `Windows-x64.zip`，完整解压后运行 `mipb_infochecker.exe`。请保留 DLL 和 data 文件夹。应用未做 Windows 代码签名。
-- **Linux x86_64**　下载 `Linux-x64.tar.gz`，解压后在目录内运行 `./mipb_infochecker`。基于 Ubuntu 24.04 构建，需要 GTK 3 和 libudev。遇到 USB 权限问题请查看 [Linux 使用说明](https://github.com/BeetMan/MiPB-Infochecker#windows-与-linux-使用说明)。
+| 平台 | 附件名后缀 | 安装说明 |
+| --- | --- | --- |
+| Android 7.0+ ARM64 | `Android-arm64.apk` | 使用发布密钥签名。手机需支持 USB Host / OTG |
+| Windows x64 | `Windows-x64-Setup.exe` | 中英文安装向导，默认仅为当前用户安装 |
+| Windows x64 便携版 | `Windows-x64.zip` | 完整解压，运行 `mipb_infochecker.exe` |
+| macOS 12+ | `macOS-universal.dmg` | 支持 Apple Silicon 和 Intel，拖入「应用程序」 |
+| Linux x86_64 | `Linux-x64.tar.gz` | 解压后运行 `./mipb_infochecker`。需要 GTK 3 和 libudev |
 
-## 首次连接
+## 连接与兼容性
 
-用支持数据传输的 USB-C 线连接 WPB0525S 的 C1 口，**连续快速按 8 次充电宝按键**，再打开应用连接。普通断开保留数据模式。选择「让充电宝退出数据传输模式」后，下次使用需重新按键。
+已充分实测 **小米金沙江充电宝 超薄磁吸 5000 27W（WPB0525S）**。用数据线接 C1 口，快速连按充电宝按键 8 次，再在应用中连接。其他型号请先查询「支持型号」中的指定接口，兼容性仍待实测。
 
-欢迎在 [Issues](https://github.com/BeetMan/MiPB-Infochecker/issues) 反馈其他型号的实测情况。请使用「更多 → 导出脱敏 JSON（反馈用）」，并遮盖截图中的序列号和电芯编码。
+Windows 版未做代码签名。macOS 版已用 Developer ID 签名，尚未公证。Android 卸载会清除本地记录，更新时建议直接覆盖安装同签名版本。
+
+反馈问题时请使用「更多 → 导出脱敏 JSON（反馈用）」，并遮盖截图里的序列号和电芯编码。

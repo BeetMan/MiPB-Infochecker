@@ -2,7 +2,7 @@
 # 一键：构建 Rust FFI → 构建 Flutter macOS → 启动 App（或跑自测截图）
 #
 #   scripts/dev-macos.sh              启动 GUI
-#   scripts/dev-macos.sh --selftest   自动连真机、截五个页签到 /tmp 后退出
+#   scripts/dev-macos.sh --selftest   自动连真机、截取四个桌面页签到 /tmp 后退出
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

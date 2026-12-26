@@ -2,14 +2,14 @@
 
 ## 推送正式版标签
 
-在准备发布的提交上创建并推送新的 `vX.Y.Z` 标签。例如发布 1.0.1：
+在准备发布的提交上创建并推送新的 `vX.Y.Z` 标签。以 1.1.0 为例，命令中的版本应换成尚未使用的新版本。
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
-[四平台发布工作流](../.github/workflows/release.yml)检出标签指向的代码，按标签设置应用版本。无需手动修改 `pubspec.yaml`、提前创建 Release 或逐个上传文件。版本号各段使用 0–999 的十进制整数，不加前导零。普通分支推送和 `v1.0.1-rc.1` 这样的预发布标签不会触发正式发布。
+[四平台发布工作流](../.github/workflows/release.yml)检出标签指向的代码，按标签设置应用版本。无需手动修改 `pubspec.yaml`、提前创建 Release 或逐个上传文件。版本号各段使用 0–999 的十进制整数，不加前导零。普通分支推送和 `v1.1.0-rc.1` 这样的预发布标签不会触发正式发布。
 
 | 构建机 | 产物 | 构建检查 |
 | --- | --- | --- |
@@ -27,10 +27,12 @@ Android 的基础版本号为 `X × 1000000 + Y × 1000 + Z`，Flutter 分 ABI �
 在 [Actions](https://github.com/BeetMan/MiPB-Infochecker/actions/workflows/release.yml) 中选择 Run workflow，或运行：
 
 ```bash
-gh workflow run release.yml --ref main -f version=1.0.1
+gh workflow run release.yml --ref main -f version=1.1.0
 ```
 
-手动运行使用相同的签名和构建流程，省略版本号时读取源码中的应用版本。产物保留 7 天，手动运行不会创建标签或发布 Release。真机通信参见[验收清单](device-acceptance.md)。
+手动运行使用相同的签名和构建流程，省略版本号时读取源码中的应用版本。试构建不创建标签或发布 Release，工作流产物保留 7 天。
+
+在 Actions 运行页面下载 `desktop-preview-Windows` 和 `desktop-preview-Linux`，查看应用加载演示快照后截取的概览、电芯、调试台和支持型号页面。截图来自 Windows 安装版与 Linux 解压目录，和安装包分开保存。真机通信参见[验收清单](device-acceptance.md)。
 
 ## 签名凭据
 
