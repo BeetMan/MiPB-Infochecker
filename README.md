@@ -103,7 +103,7 @@ sudo udevadm control --reload-rules
 
 ## 隐私与反馈
 
-保存的记录存放在本机。卸载 Android 应用会清除本地记录，更新前请留好需要的数据。
+保存的记录存放在本机。卸载 Android 应用会清除本地记录，更新前请留好需要的数据。Windows 用户可查阅[隐私声明](docs/privacy-windows.md)，了解设备信息、归档和导出的处理方式。
 
 在 [Issues](https://github.com/BeetMan/MiPB-Infochecker/issues) 反馈时，请附应用版本、系统、机身型号、使用的接口和复现步骤。可以通过「更多 → 导出脱敏 JSON（反馈用）」附上读数。脱敏导出会移除序列号、握手扩展、原始响应帧和电芯编码。请另行遮盖截图中的设备编号，完整 JSON 和调试报文可能含有这些信息。
 

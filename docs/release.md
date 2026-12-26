@@ -66,6 +66,39 @@ spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg
 
 确认显示 `accepted` 和 `Notarized Developer ID` 后，用装订后的 DMG 更新同名 Release 附件。重新下载并验证票据，再更新发布说明。参见 [Apple 公证工作流](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
 
+## Microsoft Store 版
+
+[商店打包流程](../.github/workflows/windows-store.yml)从指定正式版的 Windows x64 便携包生成 MSIX，再解包验证四个页面。工作流只接受手动触发，产物 `Microsoft-Store-x64` 保留 7 天，含 MSIX、四张截图和 300 × 300 图标。GitHub Release 的安装版和便携版保持原样。
+
+在 Partner Center 的「应用和游戏」中为 MSIX 应用保留名称。按「产品管理 → 产品标识」页面填写仓库的 Actions 变量，保留发布者字段的 `CN=` 前缀。
+
+| Actions 变量 | Partner Center 字段 |
+| --- | --- |
+| `MIPB_STORE_IDENTITY_NAME` | Package/Identity/Name |
+| `MIPB_STORE_PUBLISHER` | Package/Identity/Publisher |
+| `MIPB_STORE_PUBLISHER_DISPLAY_NAME` | Package/Properties/PublisherDisplayName |
+| `MIPB_STORE_DISPLAY_NAME` | 保留的显示名称，默认 `MiPB InfoChecker` |
+
+前三项全部留空时会生成 `-preview.msix`，仅供打包验证。填齐后生成 `-store.msix`。运行时指定 GitHub 正式版号，或省略版本号使用最新正式版。
+
+```bash
+gh workflow run windows-store.yml -f version=1.1.0
+```
+
+也可以在 Windows 上用 PowerShell 7.3 及以上版本和 Windows SDK 从本地 ZIP 打包。下例读取同名环境变量。
+
+```powershell
+$identity = @{
+  IdentityName = $env:MIPB_STORE_IDENTITY_NAME
+  Publisher = $env:MIPB_STORE_PUBLISHER
+  PublisherDisplayName = $env:MIPB_STORE_PUBLISHER_DISPLAY_NAME
+}
+if ($env:MIPB_STORE_DISPLAY_NAME) { $identity.DisplayName = $env:MIPB_STORE_DISPLAY_NAME }
+./scripts/package-windows-store.ps1 -Zip ./dist/MiPB-InfoChecker-1.1.0-Windows-x64.zip @identity
+```
+
+MSIX 版本取自主程序，第四段按商店要求设为 0。包中声明桌面版 Visual C++ 运行库依赖。应用以普通用户权限运行，使用 `runFullTrust` 启动 Win32 程序并加载 Rust 协议库访问 USB HID 设备。提交前核对产品标识、版本、[隐私声明](privacy-windows.md)和设备需求。只向 Partner Center 上传 `-store.msix`，审核通过后由微软签名。
+
 ## 本地构建
 
 本地脚本读取 [pubspec.yaml](../apps/flutter/pubspec.yaml)，从仓库根目录执行，输出位于 `dist/`。本地构建如需覆盖云端安装包，应使用相同的签名并保持构建号递增。

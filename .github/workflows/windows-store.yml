@@ -1,0 +1,83 @@
+name: Package MiPB for Microsoft Store
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: GitHub Release 版本号（例如 1.1.0），留空使用最新正式版
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the released portable build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          $tag = if ($env:VERSION) { "v$env:VERSION" } else { gh release view --json tagName --jq .tagName }
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "无效的版本标签 $tag" }
+          $zip = "MiPB-InfoChecker-$($Matches[1])-Windows-x64.zip"
+          gh release download "$tag" --pattern "$zip" --dir "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE) { throw '下载 Windows 便携版失败' }
+          "PORTABLE_ZIP=$env:RUNNER_TEMP\$zip" >> $env:GITHUB_ENV
+
+      - name: Create the MSIX with the Windows SDK
+        env:
+          IDENTITY_NAME: ${{ vars.MIPB_STORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.MIPB_STORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ vars.MIPB_STORE_PUBLISHER_DISPLAY_NAME }}
+          RESERVED_NAME: ${{ vars.MIPB_STORE_DISPLAY_NAME }}
+        run: |
+          $identity = @{
+            IdentityName = $env:IDENTITY_NAME
+            Publisher = $env:PUBLISHER
+            PublisherDisplayName = $env:PUBLISHER_NAME
+          }
+          if ($env:RESERVED_NAME) { $identity.DisplayName = $env:RESERVED_NAME }
+          ./scripts/package-windows-store.ps1 -Zip $env:PORTABLE_ZIP @identity
+
+      - name: Unpack the MSIX and run the four desktop pages
+        run: |
+          $msix = Get-Item dist/*.msix
+          $app = Join-Path $env:RUNNER_TEMP 'MiPB-unpacked'
+          $kits = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin'
+          $sdk = Get-ChildItem "$kits\10.*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          & $sdk.FullName unpack /p $msix.FullName /d $app /o
+          if ($LASTEXITCODE) { throw 'MSIX 解包失败' }
+          $images = New-Item -ItemType Directory dist/listing
+          Copy-Item "$app\Assets\Square150x150Logo.scale-200.png" "$images\Store-300.png"
+          $env:MIPB_DEMO_FIXTURE = (Resolve-Path 'apps/flutter/test/fixtures/readall.json').Path
+          $env:MIPB_SELFTEST_OUT = "$images\overview.png"
+          $proc = Start-Process "$app\mipb_infochecker.exe" -WorkingDirectory $app -PassThru
+          if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'MSIX 桌面启动超时' }
+          if ($proc.ExitCode) { throw "桌面自检失败 $($proc.ExitCode)" }
+          foreach ($page in 'overview','overview-cells','overview-console','overview-models') {
+            $png = [System.Drawing.Image]::FromFile("$images\$page.png")
+            try {
+              if ($png.Width -lt 1366 -or $png.Height -lt 768) { throw "$page 截图尺寸不足" }
+            } finally { $png.Dispose() }
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Microsoft-Store-x64
+          path: |
+            dist/*.msix
+            dist/listing/*.png
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
