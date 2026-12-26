@@ -173,6 +173,15 @@ jobs:
           timeout 90s xvfb-run -a ./mipb_infochecker
           test -s "$RUNNER_TEMP/demo-cells.png"
 
+      - name: Upload desktop UI previews from the installed demo
+        if: matrix.platform == 'Windows' || matrix.platform == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-preview-${{ matrix.platform }}
+          path: ${{ runner.temp }}/demo*.png
+          if-no-files-found: error
+          retention-days: 7
+
       - uses: actions/upload-artifact@v7
         with:
           name: package-${{ matrix.platform }}
